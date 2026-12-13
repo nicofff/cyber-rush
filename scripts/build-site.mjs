@@ -7,7 +7,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const output = join(root, '_site');
 const scripts = (await readdir(root)).filter((name) => name.endsWith('.js'));
 const assets = (await readdir(join(root, 'assets')))
-  .filter((name) => /(-v2\.png|\.woff2|-LICENSE\.txt)$/.test(name))
+  .filter((name) => /(-v2\.webp|\.woff2|-LICENSE\.txt)$/.test(name))
   .map((name) => 'assets/' + name);
 const paths = ['index.html', 'styles.css', ...scripts, ...assets].sort();
 const files = await Promise.all(paths.map(async (path) => [path, await readFile(join(root, path))]));

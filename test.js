@@ -30,6 +30,7 @@ async function runChecks() {
   };
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   async function playScene() {
+    await state.image.decode();
     const scene = phase === -1 ? 3 : difficulty;
     const frames = [100, Math.ceil(slackReadyAt * 60) + 12, 150, 198][scene];
     const description = [
@@ -94,7 +95,7 @@ async function runChecks() {
   }
   try {
     await document.fonts.ready;
-    await Promise.all([office, ...prologueArt].map((image) => image.decode()));
+    check(backdrops.size === 0, 'No scene art requested on the title screen');
     for (let run = 0; run < (testMode === 'soak' ? 60 : 3); run++) {
       const i = run % 3;
       const seed = Number(new URLSearchParams(location.search).get('seed') ?? 457 + run);
@@ -112,6 +113,13 @@ async function runChecks() {
       for (let step = 0; step < (i - difficulty + 4) % 4; step++) tap('ArrowDown');
       tap('Enter');
       check(phase === -2 && difficulty === i, 'Correct story');
+      if (run < 3) {
+        check(
+          backdrops.has(prologueArt[i]) && prologueArt.slice(i + 1, 3).every((name) => !backdrops.has(name)),
+          'Only selected roles load their opening artwork',
+        );
+      }
+      if (!run) check(backdrops.size === 2 && backdrops.has('home'), 'Only the flashback loads ahead');
       check(runSeed === (category === 'daily' ? utcDay() : seed >>> 0), 'Expected route seed');
       await playScene();
       tap('Enter');
@@ -120,6 +128,7 @@ async function runChecks() {
       $('game').dispatchEvent(new PointerEvent('pointerdown'));
       tick();
       check(phase === 0 && clock() === 0, 'First move starts clock');
+      if (!run) await backdrops.get('office').decode();
       const initial = JSON.stringify(state.obstacles);
       tap('ArrowUp');
       tick();
@@ -202,6 +211,7 @@ async function runChecks() {
           seen.add(phase);
           tick();
           if (phase === 5) {
+            if (!run) await backdrops.get('island').decode();
             terminal = state;
             firstGate = state.gate;
             check(state.kiosks.filter((k) => k.working).length === 3 - i, 'Correct working kiosk count');

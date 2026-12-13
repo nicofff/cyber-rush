@@ -3,6 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
+    "encode-art": "node scripts/encode-art.mjs",
     "build": "node scripts/build-site.mjs",
     "start": "node server.cjs",
     "dev": "node server.cjs"

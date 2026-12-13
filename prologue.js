@@ -1,10 +1,6 @@
 'use strict';
 
-const prologueArt = ['incident', 'rooftop', 'broadcast', 'home'].map((name) => {
-  const image = new Image();
-  image.src = 'assets/' + name + '-v2.png';
-  return image;
-});
+const prologueArt = ['incident', 'rooftop', 'broadcast', 'home'];
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const alertAt = 0.85;
 const messageAt = 1.3;
@@ -102,8 +98,10 @@ function beginStoryScene() {
     'Six months earlier, at home. Three one-way tickets to Fiji slide into a case marked Break glass in case of cyber emergency. The glass door shuts. ' +
       memory.flat().join(' '),
   ];
-  state = { soundIndex: 0 };
-  $('status').textContent = (flashback ? '' : 'Friday, 4:59 PM. ') + descriptions[flashback ? 3 : difficulty];
+  const scene = flashback ? 3 : difficulty;
+  state = { soundIndex: 0, image: loadBackdrop(prologueArt[scene], 'high') };
+  if (!flashback) loadBackdrop('home');
+  $('status').textContent = (flashback ? '' : 'Friday, 4:59 PM. ') + descriptions[scene];
 }
 
 function advanceStory() {
@@ -135,10 +133,17 @@ const cues = [
 ];
 function story() {
   const scene = phase === -1 ? 3 : difficulty;
-  const image = prologueArt[scene];
+  const image = state.image;
+  // Slow connections should not eat the opening beats of the scene.
+  if (!image.complete) {
+    stageTime = 0;
+    rect(0, 0, 640, 360, ink);
+    label('LOADING...', 320, 180, 10, cyan);
+    return;
+  }
   const time = reduceMotion.matches ? 4 : stageTime;
   if (image.naturalWidth) g.drawImage(image, 0, 0, 640, 360);
-  else background();
+  else rect(0, 0, 640, 360, ink);
   const cue = cues[scene][state.soundIndex];
   if (cue && stageTime >= cue[0]) {
     if (!reduceMotion.matches) beep(cue[1], scene === 1 ? 0.14 : 0.2, cue[2], 'triangle', 0.135);

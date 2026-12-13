@@ -55,4 +55,6 @@ Pushes to `main` run the [Pages workflow](.github/workflows/pages.yml). Run `npm
 
 ## Art and fonts
 
+The game uses full-resolution [WebP](https://developers.google.com/speed/webp) backgrounds. Only the title image loads at startup. After changing a source PNG, run `npm run encode-art` with [cwebp](https://developers.google.com/speed/webp/docs/cwebp) installed and commit the updated WebP files. The deployment uses the encoded files directly.
+
 The [art notes](assets/prompts.md) include the background prompts. [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) and [VT323](https://fonts.google.com/specimen/VT323) are bundled locally with their [Press Start 2P license](assets/press-LICENSE.txt) and [VT323 license](assets/vt323-LICENSE.txt).

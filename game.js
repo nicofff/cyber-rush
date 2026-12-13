@@ -130,6 +130,8 @@ function enter(index, { round = 0, chase = false } = {}) {
     return;
   }
   if (phase >= 0) {
+    if (phase === 0) loadBackdrop('office');
+    if (phase === 5) loadBackdrop('island');
     $('status').textContent = stages[phase];
     if (isRoad()) setupRoad();
     else if (isGrid()) setupGrid();

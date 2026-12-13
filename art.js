@@ -6,8 +6,16 @@ const ink = '#100c2a',
   cyan = '#60f9ff',
   pink = '#ff527e',
   mint = '#62ffc5';
-const office = new Image();
-office.src = 'assets/office-v2.png';
+const backdrops = new Map();
+function loadBackdrop(name, priority = 'low') {
+  if (!backdrops.has(name)) {
+    const image = new Image();
+    image.fetchPriority = priority;
+    image.src = 'assets/' + name + '-v2.webp';
+    backdrops.set(name, image);
+  }
+  return backdrops.get(name);
+}
 
 function titleArt() {
   const c = $('logo').getContext('2d');
@@ -126,6 +134,7 @@ function copy(t, x, y, size = 17, c = white, align = 'center') {
 }
 function background() {
   rect(0, 0, 640, 360, '#241b49');
+  const office = loadBackdrop('office');
   if (office.naturalWidth) g.drawImage(office, 0, 0, 640, 360);
 }
 function arrow(x, y, color) {
