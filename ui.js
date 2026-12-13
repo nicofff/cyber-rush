@@ -224,8 +224,8 @@ function help() {
   dialog(
     'help',
     'HOW TO PLAY',
-    '<p>Get your family on a flight to the Pacific before anyone can book a follow-up meeting.</p>' +
-      row('OFFICE & GATE', 'Arrows / WASD. Space on gold refills dash.') +
+    '<p>Follow the map to your flight. Gold marks you. Green marks the current objective.</p>' +
+      row('OFFICE & GATE', 'Move with arrows / WASD. Space to dash.') +
       row('BOSS RUSH', 'Space jab / ↓ block / ↑ dodge. Follow cues.') +
       row('DRIVING', '← → steer. ↑ boost. ↓ brake for patrols.') +
       row('PACK & UNPACK', 'Click items or use arrows and Space.') +
@@ -235,7 +235,7 @@ function help() {
   );
   backButton();
 }
-function scoreKey(i, category, seed, version = 'skills-v1') {
+function scoreKey(i, category, seed, version = 'maps-v1') {
   return version + '.' + i + '.' + category + (category === 'random' ? '' : '.' + seed);
 }
 function best(i, category = mode, seed = mode === 'daily' ? utcDay() : chosenSeed) {

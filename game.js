@@ -110,7 +110,8 @@ function enter(index, { round = 0, chase = false } = {}) {
     state.talk = 0;
     state.immune = 1;
     if (index === 7) {
-      state.x = state.tsa.x + 39;
+      state.x = state.arrivals.x;
+      state.y = state.arrivals.y;
       state.dash = 0;
       state.cooldown = 0;
     }
@@ -316,13 +317,13 @@ const westWing = {
     'Quick! Define cyber!',
   ],
 };
-function hallState(end, goal, obstacles, crowd, lines) {
+function hallState(map, start, goal, crowd, lines) {
   return {
-    x: 60,
-    y: 227,
-    end,
+    ...map,
+    x: start.x,
+    y: start.y,
+    start,
     goal,
-    obstacles,
     crowd,
     dash: -1,
     chain: 0,
@@ -341,9 +342,16 @@ function hallState(end, goal, obstacles, crowd, lines) {
   };
 }
 function blocked(x, y) {
+  if (
+    x < islandW / 2 + 10 ||
+    x > state.width - islandW / 2 - 10 ||
+    y < islandH / 2 + 10 ||
+    y > state.height - islandH / 2 - 10
+  )
+    return true;
   if (state.belts?.some((b) => x > b.x + 8 && x < b.x + b.length - 8 && Math.abs(y - b.rail) < 6))
     return true;
-  return state.obstacles.some((o) => Math.abs(o.x - x) < o.w / 2 + 9 && Math.abs(y - o.y + 7) < 21);
+  return state.obstacles.some((o) => Math.abs(o.x - x) < o.w / 2 + 10 && Math.abs(o.y - y) < o.h / 2 + 9);
 }
 function clearance(s, p) {
   return Math.max(Math.abs(s.x - p.x) - (p.width ?? 18), Math.abs(s.y - p.y) - 16);
@@ -357,7 +365,7 @@ function startDash(s) {
   const target = s.crowd.filter((p) => canDodge(s, p)).sort((a, b) => clearance(s, a) - clearance(s, b))[0];
   if (target) {
     target.passed = true;
-    if (phase < 2 && !target.rush) stunCoworker(target);
+    if (phase < 2) stunCoworker(target);
     s.cooldown = 0;
     s.chain = s.chainTime > 0 ? s.chain + 1 : 1;
     s.chainTime = 3;
@@ -373,10 +381,11 @@ function passCrowd(s, p) {
   if (p.hidden || p.wait > 0 || p.target?.lured) return;
   const distance = clearance(s, p);
   if (distance >= 0) {
+    if (distance > 55) p.passed = false;
     if (distance < 11 && s.dash <= 0 && s.cooldown > 0) p.close = true;
     if (distance > 12) {
       p.evaded = false;
-      if (p.close && !p.passed && s.x > p.x && s.cooldown > 0 && s.dash <= 0) {
+      if (p.close && !p.passed && s.cooldown > 0 && s.dash <= 0) {
         p.passed = true;
         s.cooldown = Math.max(0, s.cooldown - 0.55);
         s.boost = 'NEAR MISS';
@@ -414,16 +423,18 @@ function walkStep(dt) {
   for (const key of ['dash', 'cooldown', 'immune', 'stun', 'talk', 'boostTime', 'chainTime']) s[key] -= dt;
   let dx = Number(held.has('right')) - Number(held.has('left')),
     dy = Number(held.has('down')) - Number(held.has('up'));
-  if (s.dash > 0 && !dx && !dy) dx = s.flip ? -1 : 1;
+  if (dx || dy) {
+    s.dx = dx;
+    s.dy = dy;
+  } else if (s.dash > 0) {
+    dx = s.dx ?? 1;
+    dy = s.dy ?? 0;
+  }
   if (dx) s.flip = dx < 0;
   if (s.stun <= 0 && (dx || dy)) {
     const d = (dt * (s.dash > 0 ? 395 : 139)) / Math.hypot(dx, dy);
-    const x = clamp(
-        s.x + d * dx,
-        phase === 7 ? s.tsa.x + 35 : 15,
-        phase === 5 || phase === 6 ? s.tsa.x - 24 : s.end,
-      ),
-      y = clamp(s.y + dy * d, 132, 309);
+    const x = s.x + d * dx,
+      y = s.y + d * dy;
     if (!blocked(x, s.y)) s.x = x;
     if (!blocked(s.x, y)) s.y = y;
     s.walking += dt * 17;
@@ -433,7 +444,15 @@ function walkStep(dt) {
   for (const p of s.crowd) passCrowd(s, p);
   if (s.talk <= 0) {
     const p = s.crowd
-      .filter((p) => !p.hidden && p.type !== 'cart' && p.wait <= 0 && p.x > s.x + 52 && p.x < s.x + 355)
+      .filter(
+        (p) =>
+          !p.hidden &&
+          p.type !== 'cart' &&
+          p.wait <= 0 &&
+          Math.abs(p.x - s.x) < 280 &&
+          Math.abs(p.y - s.y) < 142 &&
+          distanceTo(s, p) > 85,
+      )
       .at(-1);
     if (p) {
       s.speaker = p;
@@ -443,57 +462,12 @@ function walkStep(dt) {
     }
   }
   if (phase >= 5) airportProgress();
-  else if (s.x > s.end - 20 && Math.abs(s.y - s.goal) < 36) {
+  else if (distanceTo(s, s.goal) < 34) {
     if (!s.wing) next();
     else {
       beep(450, 0.23, 1350);
       enter(1, { round: s.round });
     }
-  }
-}
-function hallWall(cam) {
-  const airport = phase >= 5;
-  const wing = state.wing;
-  rect(0, 44, 640, 279, airport ? '#34486e' : '#3e3865');
-  for (let x = -(cam % 42); x < 640; x += 42) {
-    for (let y = 111; y < 323; y += 34) {
-      rect(x, y, 41, 33, wing?.floor ?? (airport ? '#465f88' : '#504977'));
-      rect(x + 2, y + 2, 37, 1, airport ? '#516b98' : '#5a5485');
-    }
-  }
-  rect(0, 44, 640, 73, '#211e46');
-  for (let x = -(cam % 120); x < 640; x += 120) {
-    for (const [i, c] of (airport
-      ? ['#6761ce', '#b07ddc', '#ffc0ac']
-      : ['#8447ae', '#e5599a', '#ff965c']
-    ).entries())
-      rect(x + 3, 47 + i * 20, 112, 20, c);
-    for (let k = 0; k < 10; k++) {
-      const h = 7 + ((k * 29 + Math.floor((x + cam) / 120) * 9) % 31);
-      rect(x + 3 + k * 11, 109 - h, 11, h, '#302456');
-      for (let m = 5; m < h; m += 6) rect(x + 5 + k * 11, 108 - h + m, 5, 2, m % 3 ? '#db74a5' : '#ed9876');
-    }
-    rect(x + 4, 74, 110, 3, '#3b295e');
-    rect(x + 58, 46, 4, 63, ink);
-    rect(x + 5, 49, 4, 57, '#ffffed38');
-    rect(x + 9, 50, 5, 55, '#ffffed17');
-    rect(x, 108, 120, 4, '#9f82c2');
-  }
-  rect(0, 118, 640, 3, '#2b224b');
-  if (airport) {
-    terminalSigns(cam);
-    return;
-  }
-  for (let x = 100 - (cam % 310); x < 640; x += 310) {
-    panel(x, 59, 123, 28, '#19234e', wing?.color ?? '#cbadff');
-    label(
-      wing ? 'EXIT ' + (state.round + 1) + '/' + opponents[difficulty].length : 'EXIT',
-      x + 49,
-      73,
-      10,
-      white,
-    );
-    arrow(x + 101, 72, wing?.color ?? mint);
   }
 }
 function desk(x, y, w) {
@@ -550,62 +524,84 @@ function desk(x, y, w) {
 }
 function drawHall() {
   const s = state,
-    cam = clamp(s.x - 188, 0, s.end - 565);
+    zoom = 0.8;
+  const cam = Math.round(clamp(s.x - 400, 0, s.width - 800));
+  const top = Math.round(clamp(s.y - 195, -128, s.height - 349));
   const ready = s.cooldown <= 0 && s.dash <= 0 && s.stun <= 0;
-  hallWall(cam);
-  if (phase < 2) {
-    for (const gap of s.openings) {
-      const x = gap.x - cam;
-      const y = gap.y - 7;
-      rect(x - 55, y - 14, 110, 28, '#16183985');
-      for (const d of [-14, 13]) rect(x - 45, y + d, 90, 1, s.wing?.color ?? mint);
-      for (const offset of [-45, -6, 33]) arrow(x + offset, y, s.wing?.color ?? mint);
-    }
-    drawOfficeFloor(s, cam);
-    const x = s.end - cam - 9,
-      y = s.goal;
-    panel(x, y - 56, 59, 70, '#193952', mint);
-    rect(x + 5, y - 47, 49, 53, '#247a7d');
-    arrow(x + 24, y - 18, mint);
-    label('EXIT', x + 30, y - 47, 9);
-    if (x > 640 && s.x > s.end - 460) arrow(618, s.goal - 8, gold);
+  g.save();
+  g.beginPath();
+  g.rect(0, 44, 640, 279);
+  g.clip();
+  g.translate(0, 44);
+  g.scale(zoom, zoom);
+  g.translate(-cam, -top);
+  drawFloor(s, cam, top);
+  perimeter(s);
+  const objects = [];
+  if (s.tsa) {
+    drawCrossings(s);
+    terminalObjects(objects);
+  } else {
+    drawOfficeFloor(s);
+    const { x, y } = s.goal;
+    panel(x - 30, y - 55, 60, 72, '#193952', mint);
+    rect(x - 24, y - 39, 48, 49, '#247a7d');
+    label('EXIT', x, y - 46, 10);
+    arrow(x - 5, y - 14, white);
   }
-  if (phase >= 5) drawCrossings(s, cam);
-  const objects = s.obstacles.map((o) => ({ y: o.y, paint: () => desk(o.x - cam, o.y, o.w) }));
-  if (phase >= 5) terminalObjects(cam, objects);
   for (const p of s.crowd)
-    if (!p.hidden && p.x > cam - 40 && p.x < cam + 680) {
+    if (!p.hidden && p.x > cam - 60 && p.x < cam + 860 && p.y > top - 8 && p.y < top + 425) {
       if (ready && canDodge(s, p)) {
-        rect(p.x - cam - 17, p.y + 1, 34, 4, gold);
-        rect(p.x - cam - 12, p.y + 5, 24, 2, gold);
+        rect(p.x - 17, p.y + 1, 34, 4, gold);
+        rect(p.x - 12, p.y + 5, 24, 2, gold);
       }
       objects.push({
         y: p.y,
-        paint: () => (phase < 2 ? drawCoworker(p, cam) : drawTraveler(p, cam)),
+        paint: () => (phase < 2 ? drawCoworker(p) : drawTraveler(p)),
       });
     }
   objects.push({
     y: s.y,
     paint: () => {
-      const x = s.x - cam;
-      if (s.dash > 0) for (let i = 1; i <= 4; i++) rect(x + (s.flip ? 10 : -40), s.y - i * 8, 30, 2, cyan);
+      const x = s.x;
+      if (s.dash > 0)
+        for (let i = 1; i <= 5; i++)
+          rect(x - (s.dx ?? 1) * i * 8 - 3, s.y - 18 - (s.dy ?? 0) * i * 8, 7, 5, cyan);
       if (s.immune <= 0 || Math.floor(stageTime * 12) % 2) person(x, s.y, 1.68, 0, s.walking, s.flip);
       label('YOU', x, s.y - 65, 8, gold);
       for (let i = 0; i < 5; i++) rect(x - 5 + i, s.y - 60 + i, 10 - i * 2, 1, gold);
     },
   });
   objects.sort((a, b) => a.y - b.y).forEach((o) => o.paint());
-  if (s.talk > 0.28 && s.speaker && !s.speaker.hidden && !s.speaker.cue && Math.abs(s.speaker.x - s.x) > 90) {
-    const p = s.speaker,
-      x = p.x - cam;
-    if (x > 15 && x < (phase > 5 ? 320 : 625) && noticeLife <= 0) bubble(s.speech, x, 70);
+  g.restore();
+  const p = s.speaker;
+  let message;
+  if (
+    s.talk > 0.28 &&
+    p &&
+    !p.hidden &&
+    !p.cue &&
+    noticeLife <= 0 &&
+    distanceTo(p, s) > 90 &&
+    Math.abs(p.y - s.y) < 164
+  ) {
+    const x = (p.x - cam) * zoom;
+    if (x > 110 && x < 505) message = { text: s.speech, x: clamp(x, 255, 367) };
   }
+  drawPlan(s, message);
   footer();
   const hint = phase < 2 ? officeHint(s) : terminalHint();
 
   const perfect = ready && s.crowd.some((p) => canDodge(s, p));
   const color = perfect ? gold : ready ? cyan : '#aaa2d3';
-  copy(started === null ? 'Move to start the clock  /  WASD or arrows' : hint, 14, 341, 17, white, 'left');
+  copy(
+    started === null ? 'WASD / arrows   Gold is you   Green is the exit' : hint,
+    14,
+    341,
+    17,
+    white,
+    'left',
+  );
   if (s.boostTime > 0) label(s.boost, 448, 342, 8, mint);
   label(perfect ? 'DASH NOW!' : ready ? 'SPACE: DASH' : 'CHARGING', 625, 338, 9, color, 'right');
   rect(526, 349, 99, 3, '#443765');

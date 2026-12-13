@@ -20,14 +20,15 @@ Choose a mode above the scenarios with the mouse or Left and Right. Use Up and D
 
 ## Play
 
-- **Office and terminal.** Move with WASD or the arrow keys. Space dashes past coworkers and travelers. Wait for the gold marker under someone’s feet to earn an instant recharge. Chain perfect dashes less than three seconds apart. A near miss while recharging shaves 0.55 seconds off the cooldown.
+- **Office and terminal.** Move in any direction with WASD or the arrow keys. On the minimap, gold marks your position and green marks your objectives. The compass points directly toward the nearest objective. Check the map for walls and alternate paths. Every aisle has a detour.
+- **Dash.** Space dashes past coworkers and travelers in the direction you’re moving. Wait for the gold marker under someone’s feet to earn an instant recharge. Chain perfect dashes less than three seconds apart. A near miss while recharging shaves 0.55 seconds off the cooldown.
 - **Coworkers.** Sidestep the pink line when Sales shouts “QUICK QUESTION!” and let them crash into a desk or a coworker. On harder routes the intern predicts where you’re headed and HR guards a gap. Change direction when the gold square appears. In Chaos the executive assistant calls the crowd to your last position.
 - **Office props.** On Hard and Chaos, run into a chair to send it rolling or cross a door to slam it behind you. Free coffee and a working printer draw coworkers away. Everyone with a heart above their head is too distracted to stop you.
-- **Between bosses.** Follow the floor arrows to the next exit. Each new wing has tighter turns and a denser crowd of faster coworkers who spot you from farther away. Save a dash for the narrow gaps in the West Wing.
+- **Between bosses.** Each office wing has its own floor plan. Later wings have a denser crowd of faster coworkers who spot you from farther away. Duck around a corner to break their line of sight.
 - **Boss rush.** Tap Space to jab. Hold Down through every hit of a combo. Tap Up when the dodge cue appears. On a counter, release your guard and tap Space for four damage. The CISO only takes counters. Interrupt a fake-out with a jab when prompted. The Defense Secretary and President guard ordinary jabs.
 - **Driving.** Tap Left or Right to change lanes. Hold Up to boost. Hold Down as you cross a red light with a patrol. Arrows beside a car signal a merge. The second drive is longer and busier.
 - **Packing.** Click people and gear or use the arrows and Space. During a blackout, move the flashlight with the mouse or arrow keys. On touchscreens tap once to inspect a dark tile and again to pack it.
-- **Airport.** Watch the marked crossings. Let a tour pass, dash through a boarding wave or slip past a traveler checking their phone. Pink stripes warn of a luggage cart. On Hard and Chaos, enter a green walkway at either end to gain speed toward your gate. Pink belts run backward. Walk to a green OK kiosk and check the gate on your boarding pass. Continue through the same terminal to the yellow TSA lane. Select the requested items, then head through the last crowd to the gate. Watch the signs and boarding pass for changes.
+- **Airport.** Watch the marked crossings. Let a tour pass, dash through a boarding wave or slip past a traveler checking their phone. Pink stripes warn of a luggage cart. On Hard and Chaos, green walkways move toward the far end of the terminal and pink ones run backward. Pick a working kiosk, then follow the map to TSA. After the tray challenge, the map switches to the departures side. A last-minute gate change on Chaos can send you back across the concourse.
 
 ## Race the clock
 
@@ -49,7 +50,7 @@ With the local server running, open any of these URLs in the [T3 Code browser](h
 - [Replay a seed](http://localhost:4173/?test=watch&seed=463) runs the same seed in all three scenarios.
 - [Check today's route](http://localhost:4173/?test=fast&daily=1) tests the daily challenge.
 
-The [test driver](test.js) reads game state to steer, sends keyboard and pointer events, and runs the normal frame updates. It checks the opening, pause and retry, boss lineups and attack patterns, road hazards, packing, airport continuity, security requests, endings, splits, and personal bests. The pilot follows the openings, picks a lane at each bank of seats and times dashes to clear every office and airport leg without a collision penalty. Test scores stay in memory. Inspect `window.testResults` in the browser for the status, run data, and any failure stack. Automated runs check completion and game rules. Human playtesting is still needed to judge the difficulty.
+The [test driver](test.js) reads game state to steer, sends keyboard and pointer events, and runs the normal frame updates. It checks the opening, pause and retry, boss lineups and attack patterns, road hazards, packing, airport continuity, security requests, endings, splits, and personal bests. The pilot finds routes on the generated floor plans and times dashes to clear every office and airport leg without a crowd collision penalty. The tests also check that each marked aisle is open, each has a detour and the gates are only accessible after TSA. Test scores stay in memory. Inspect `window.testResults` in the browser for the status, run data, and any failure stack. Automated runs check completion and game rules. Human playtesting is still needed to judge the difficulty.
 
 ## Publishing
 

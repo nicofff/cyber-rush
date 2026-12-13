@@ -2,63 +2,53 @@
 
 function setupOffice(round = 0) {
   const wing = round ? (difficulty === 1 ? executiveFloor : round === 1 ? commandCenter : westWing) : null;
-  const gaps = [],
-    obstacles = [],
-    props = [],
-    crowd = [];
-  const level = difficulty + round;
-  const spacing = 246 - 14 * level;
-  const rooms = [
-    ['zombie', 'sales', 'zombie', 'sales', 'zombie'],
-    ['zombie', 'sales', 'intern', 'hr', 'sales', 'intern'],
-    ['sales', 'intern', 'hr', 'assistant', 'sales', 'hr', 'intern'],
-  ][difficulty];
-  const lineup = wing ? shuffle(rooms.slice(0, 2 + level)) : [rooms[0], ...shuffle(rooms.slice(1))];
-  const tools = shuffle(['coffee', 'chair', 'printer', 'door']);
-  let side = choose([-1, 1]);
-  function add(type, x, y) {
-    crowd.push({ type, x, y, kind: 1 + (crowd.length % 4), seed: crowd.length * 1.91, wait: 0, flip: true });
-  }
-  for (const [i, type] of lineup.entries()) {
-    const x = 275 + i * spacing;
-    const center = i % 3 === 1 && (round === 2 || (!wing && roll() < 0.6));
-    const y = center ? 222 : 222 + side * 60;
-    gaps.push({ x, y });
-    const narrow = wing || type === 'hr' || (difficulty === 2 && i % 3 === 2);
-    const banks = narrow
-      ? [
-          [224, 264, 304],
-          [150, 190, 268, 308],
-          [156, 196, 236],
-        ]
-      : [
-          [228, 301],
-          [156, 301],
-          [156, 228],
-        ];
-    const rows = banks[center ? 1 : side + 1];
-    for (const row of rows) obstacles.push({ x, y: row, w: 86 });
-    add(type, x + 20, y);
-    if (wing || type === 'assistant' || (difficulty > 0 && i % 2 === 1))
-      add('zombie', x - 90, 222 - side * 60);
-    if (round === 2 && i % 2 === 0) add('intern', x + 90, 222);
-    if (difficulty && (wing || i % 2 === 1)) {
-      const prop = tools[props.length % tools.length];
-      props.push({ type: prop, x: prop === 'door' ? x : x - 80, y, active: 0 });
-    }
-    if (!center) side *= -1;
-  }
-  state = Object.assign(
-    hallState(gaps.at(-1).x + 188, 228, obstacles, crowd, wing?.lines ?? chatter[difficulty]),
-    {
-      round,
-      wing,
-      openings: gaps,
-      props,
-      speed: 45 + difficulty * 14 + round * 12,
-      sight: 215 + round * 30,
-    },
+  const map = floorPlan(5 + difficulty, 4 + difficulty);
+  const { nodes, cols, rows } = map;
+  const edge = choose([0, cols - 1]),
+    row = choose([0, 1, rows - 2, rows - 1]);
+  const start = nodes[row * cols + edge];
+  const goal = choose(
+    nodes.filter(
+      (n) => Math.abs(n.x - start.x) >= (cols - 2) * tileW && Math.abs(n.y - start.y) >= (rows - 2) * tileH,
+    ),
   );
+  const sites = shuffle(nodes.filter((n) => n !== goal && distanceTo(n, start) > 245));
+  const types = [
+    'zombie',
+    'sales',
+    'zombie',
+    ...(difficulty ? ['hr', 'intern'] : []),
+    ...(difficulty === 2 ? ['assistant', 'sales'] : []),
+  ];
+  const crowd = sites
+    .slice(0, Math.ceil(nodes.length * (0.43 + 0.06 * difficulty + 0.13 * round)))
+    .map((n, i) => ({
+      type: types[i % types.length],
+      x: n.x,
+      y: n.y,
+      kind: 1 + (i % 4),
+      seed: i * 1.91,
+      wait: 0,
+      flip: n.x > start.x,
+    }));
+  const props = [];
+  if (difficulty) {
+    const tools = shuffle(['coffee', 'chair', 'printer', 'door']);
+    for (const n of shuffle(sites).slice(0, 4 + difficulty + round)) {
+      const to = nodes[choose(n.neighbors)];
+      const x = (n.x + to.x) / 2,
+        y = (n.y + to.y) / 2;
+      if (props.some((p) => p.x === x && p.y === y)) continue;
+      props.push({ type: tools[props.length % 4], x, y, vertical: to.x === n.x, active: 0 });
+    }
+  }
+  state = Object.assign(hallState(map, start, goal, crowd, wing?.lines ?? chatter[difficulty]), {
+    round,
+    wing,
+    props,
+    speed: 45 + difficulty * 14 + round * 12,
+    sight: 240 + round * 30,
+  });
   if (wing)
     $('status').textContent = wing.name + '. Reach the exit to face ' + opponents[difficulty][round].name;
 }
@@ -76,16 +66,19 @@ function useProps(s, dt) {
     if (!item.used && Math.abs(item.y - s.y) < 24 && Math.abs(item.x - s.x) < 23) {
       item.used = true;
       item.active = 2.25;
+      item.dir = (item.vertical ? s.dy : s.dx) || 1;
       beep(710, 0.12, 1080);
       if (item.type === 'coffee' || item.type === 'printer') distract(s, item, 255, item.active);
     }
     if (item.active <= 0) continue;
     item.active -= dt;
     if (item.type === 'chair') {
-      item.x += dt * 340;
+      if (item.vertical) item.y += item.dir * dt * 340;
+      else item.x += item.dir * dt * 340;
       if (blocked(item.x, item.y)) item.active = 0;
     }
-    if (item.type === 'door' && s.x > item.x + 14) item.closed = true;
+    if (item.type === 'door' && item.dir * (item.vertical ? s.y - item.y : s.x - item.x) > 14)
+      item.closed = true;
     if (item.type === 'chair' || item.closed) {
       for (const p of s.crowd)
         if (Math.abs(p.x - item.x) < 26 && Math.abs(p.y - item.y) < 32) stunCoworker(p);
@@ -107,13 +100,20 @@ function approach(p, target, step) {
 function moveOffice(s, dt, dx, dy) {
   useProps(s, dt);
   for (const p of s.crowd) {
-    p.wait -= dt;
-    if (p.wait > 0) continue;
+    if (p.wait > 0) {
+      p.wait -= dt;
+      if (p.wait > 0) continue;
+      p.passed = false;
+      p.evaded = clearance(s, p) < 12;
+    }
     if (p.rush) {
-      const x = p.x + p.rush * dt * 320;
-      if (blocked(x, p.y) || x < 16 || x > s.end || Math.abs(x - p.origin) > 325) stunCoworker(p);
+      const x = p.x + p.rush.x * dt * 320,
+        y = p.y + p.rush.y * dt * 320;
+      p.rush.left -= dt * 320;
+      if (blocked(x, y) || p.rush.left <= 0) stunCoworker(p);
       else {
         p.x = x;
+        p.y = y;
         for (const other of s.crowd) {
           if (other !== p && other.wait <= 0 && clearance(p, other) < 0) {
             stunCoworker(other);
@@ -133,22 +133,21 @@ function moveOffice(s, dt, dx, dy) {
       p.cue.time -= dt;
       if (p.cue.time > 0) continue;
       if (p.type === 'sales') {
-        p.rush = p.flip ? -1 : 1;
-        p.origin = p.x;
+        p.rush = chargeVector(p);
       } else if (p.type === 'assistant') distract(s, p.cue, 285, 1.65, p);
       else p.target = { ...p.cue, time: p.type === 'hr' ? 1.55 : 1.1 };
       p.cue = null;
     } else {
       const distance = Math.hypot(p.x - s.x, p.y - s.y);
-      if (distance > s.sight) continue;
+      if (distance > s.sight || !clearSight(p, s)) continue;
       if (p.type === 'zombie' || p.spent) approach(p, s, dt * s.speed);
       else if (p.type !== 'hr' || distance < 154) {
         p.spent = true;
         p.flip = p.x > s.x;
         const lead = p.type === 'intern' ? 108 : 0;
         p.cue = {
-          x: clamp(s.x + dx * lead, 15, s.end),
-          y: clamp(s.y + dy * lead, 132, 309),
+          x: s.x + dx * lead,
+          y: s.y + dy * lead,
           time: p.type === 'sales' ? 0.7 : 0.42,
         };
         if (p.type === 'sales') beep(360, 0.11, 690);
@@ -157,9 +156,16 @@ function moveOffice(s, dt, dx, dy) {
   }
 }
 
+function chargeVector(p) {
+  const dx = p.cue.x - p.x,
+    dy = p.cue.y - p.y;
+  return Math.abs(dx) > Math.abs(dy)
+    ? { x: Math.sign(dx), y: 0, left: 325 }
+    : { x: 0, y: Math.sign(dy), left: 325 };
+}
 const propNames = { chair: 'KICK', door: 'SLAM', coffee: 'COFFEE', printer: 'PRINT' };
 function officeHint(s) {
-  const item = s.props.find((o) => !o.used && o.x > s.x - 15 && o.x < s.x + 155);
+  const item = s.props.find((o) => !o.used && distanceTo(s, o) < 135);
   if (item)
     return {
       chair: 'Run into the chair to clear a lane',
@@ -171,18 +177,19 @@ function officeHint(s) {
   if (s.wing) return 'Reach the EXIT  /  Next up  ' + opponents[difficulty][s.round].name;
   return 'Reach the EXIT  /  Dash on gold to recharge';
 }
-function drawOfficeFloor(s, cam) {
+function drawOfficeFloor(s) {
   for (const p of s.crowd) {
     if (!p.cue) continue;
     if (p.type === 'sales') {
-      const dir = p.flip ? -1 : 1;
-      for (let d = 16; d < 325; d += 12) {
-        const x = p.x + d * dir;
-        if (blocked(x, p.y)) break;
-        rect(x - cam - 5, p.y - 4, 9, 4, pink);
+      const dir = chargeVector(p);
+      for (let d = 16; d < dir.left; d += 12) {
+        const x = p.x + d * dir.x,
+          y = p.y + d * dir.y;
+        if (blocked(x, y)) break;
+        rect(x - 3, y - 3, 6, 6, pink);
       }
     } else {
-      const x = p.cue.x - cam,
+      const x = p.cue.x,
         y = p.cue.y;
       for (const d of [-1, 1]) {
         rect(x - 10, y + d * 8, 21, 2, gold);
@@ -192,13 +199,19 @@ function drawOfficeFloor(s, cam) {
   }
   for (const item of s.props) {
     if (item.used && item.active <= 0) continue;
-    const x = item.x - cam,
+    const x = item.x,
       y = item.y;
-    if (x < -40 || x > 680) continue;
+
     const color = item.used ? gold : mint;
     if (item.type === 'door') {
-      for (const d of [-31, 24]) panel(x - 6, y + d, 13, 8, color, ink);
-      if (item.closed) panel(x - 4, y - 27, 9, 56, '#b85c77', gold);
+      for (const d of [-31, 24]) {
+        if (item.vertical) panel(x + d, y - 6, 8, 13, color, ink);
+        else panel(x - 6, y + d, 13, 8, color, ink);
+      }
+      if (item.closed) {
+        if (item.vertical) panel(x - 27, y - 4, 56, 9, '#b85c77', gold);
+        else panel(x - 4, y - 27, 9, 56, '#b85c77', gold);
+      }
     } else {
       panel(x - 16, y - 22, 32, 27, '#1e2748', color);
       if (item.type === 'chair') {
@@ -220,8 +233,8 @@ function drawOfficeFloor(s, cam) {
       label(item.type === 'printer' ? 'IT WORKS!' : 'FREE!', x, y - 32, 7, gold);
   }
 }
-function drawCoworker(p, cam) {
-  const x = p.x - cam;
+function drawCoworker(p) {
+  const x = p.x;
   person(x, p.y, 1.5, p.kind, p.wait > 0 || p.cue ? 0 : stageTime * 9 + p.seed, p.flip);
   if (p.wait > 0) label('***', x, p.y - 52, 8, gold);
   else if (p.target?.lured) label('♥', x, p.y - 53, 9, mint);
