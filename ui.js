@@ -501,6 +501,6 @@ function touchControls() {
 home();
 if (testMode) {
   const script = document.createElement('script');
-  script.src = 'test.js';
+  script.src = new URL('test.js', document.currentScript.src).href;
   document.body.append(script);
 } else requestAnimationFrame(loop);

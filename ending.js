@@ -7,10 +7,11 @@ const horizonDescriptions = [
 ];
 const horizon = document.createElement('canvas');
 horizon.id = 'horizon';
-horizon.width = 640;
-horizon.height = 360;
+horizon.width = 1280;
+horizon.height = 720;
 horizon.setAttribute('aria-hidden', 'true');
 const sea = horizon.getContext('2d');
+sea.scale(2, 2);
 
 function pixel(x, y, w, h, color) {
   sea.fillStyle = color;
@@ -92,7 +93,13 @@ function collision(time) {
 }
 
 function drawHorizon(time) {
-  sea.clearRect(0, 0, horizon.width, horizon.height);
+  // The island and offshore effects must always appear in the same frame.
+  const island = loadBackdrop('island');
+  if (!island.naturalWidth) {
+    sea.clearRect(0, 0, 640, 360);
+    return;
+  }
+  sea.drawImage(island, 0, 0, 640, 360);
   if (difficulty === 1) collision(time);
   if (difficulty === 2) mushroomCloud(time);
   for (let i = 0; i < 52; i++) {

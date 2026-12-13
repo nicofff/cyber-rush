@@ -186,9 +186,13 @@ function frame(now, render = true) {
   const dt = clamp((now - lastFrame) / 1000, 0, 0.08);
   lastFrame = now;
   if (screen === 'ending') {
+    const island = loadBackdrop('island');
+    if (!island.complete) return;
+    if (!island.naturalWidth) return resultsScreen();
+    if (render && (!reduceMotion.matches || stageTime === 0))
+      drawHorizon(reduceMotion.matches ? 2.15 : stageTime);
     stageTime += dt;
     if (stageTime >= 4) resultsScreen();
-    else if (render && !reduceMotion.matches) drawHorizon(stageTime);
     return;
   }
   if (screen === 'play') {

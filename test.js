@@ -337,6 +337,12 @@ async function runChecks() {
       );
       for (let f = 0; f < 210; f++) {
         tick(watch || f === 60 || f === 120 || f === 209);
+        if (run === 1 && f === 120 && location.protocol !== 'file:') {
+          check(
+            sea.getImageData(1100, 300, 1, 1).data[3] === 255,
+            'Hammock is visible during the offshore effects',
+          );
+        }
         if (watch) await wait(16);
       }
       if (run >= 3 && run % 2) {

@@ -51,7 +51,7 @@ The [test driver](test.js) reads game state to steer, sends keyboard and pointer
 
 ## Publishing
 
-Pushes to `main` run the [Pages workflow](.github/workflows/pages.yml). Run `npm run build` to create the same static site locally in `_site/`. The [build script](scripts/build-site.mjs) puts the game assets in a versioned folder while keeping the game and seed links at the public entry point.
+Pushes to `main` run the [Pages workflow](.github/workflows/pages.yml). Run `npm run build` to create the same static site locally in `_site/`. The [build script](scripts/build-site.mjs) versions the scripts and stylesheet together. Artwork and fonts keep stable URLs so players can load later scenes even if a deployment happens during a run.
 
 ## Art and fonts
 
