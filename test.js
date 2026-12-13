@@ -50,20 +50,94 @@ async function runChecks() {
   function targetY(y) {
     return Math.abs(state.y - y) > 3 ? (state.y > y ? 'ArrowUp' : 'ArrowDown') : null;
   }
+  function checkHallRules() {
+    tap('r');
+    const s = state;
+    const actor = (type, x, y) => ({ type, x, y, wait: 0 });
+    s.crowd = [actor('zombie', 84, 227), actor('zombie', 168, 227)];
+    s.obstacles = [];
+    tap(' ');
+    check(s.cooldown === 0 && s.chain === 1, 'Last-second dodge recharges immediately');
+    for (let f = 0; f < 13; f++) tick(false);
+    tap(' ');
+    check(s.chain === 2 && s.cooldown === 0, 'Separate opponents can chain');
+    tap('r');
+    state.crowd = [actor('zombie', 62, 227)];
+    tap('ArrowRight');
+    tick(false);
+    check(penalties === 2 && state.hits === 1, 'Walking into a coworker still costs time');
+    tap('r');
+    state.cooldown = 1.35;
+    state.speed = 0;
+    state.crowd = [actor('zombie', 90, 248)];
+    steer('ArrowRight');
+    for (let f = 0; f < 30; f++) tick(false);
+    check(Math.abs(state.cooldown - 0.3) < 0.01 && penalties === 0, 'Near miss grants one partial recharge');
+    tap('r');
+    const sales = actor('sales', 200, 162);
+    const victim = actor('zombie', 124, 162);
+    state.crowd = [sales, victim];
+    state.speed = 0;
+    tap('ArrowDown');
+    tick(false);
+    check(sales.cue && !sales.rush, 'Sales warns before charging');
+    for (let f = 0; f < 60; f++) tick(false);
+    check(
+      sales.y === 162 && sales.wait > 0 && victim.wait > 0,
+      'Charging in a fixed lane stuns both coworkers',
+    );
+    tap('r');
+    state.props = [{ type: 'printer', x: 60, y: 227, active: 0 }];
+    state.crowd = [actor('zombie', 63, 227)];
+    tap('ArrowRight');
+    tick(false);
+    check(state.crowd[0].target.lured && penalties === 0, 'Printer draws a harmless crowd');
+  }
+  function checkTerminalRules(s) {
+    const cart = s.crowd.find((p) => p.type === 'cart');
+    check(!!cart && s.crossings.some((c) => c.type === 'tour'), 'Tour and cart crossings on each route');
+    const probe = { ...cart };
+    const t = cart.group.period - cart.group.offset;
+    moveTraveler(probe, t - 0.5);
+    check(probe.hidden, 'Cart leaves a clear crossing before the next warning ends');
+    moveTraveler(probe, t + 0.5);
+    const y = probe.y;
+    moveTraveler(probe, t + 0.5 + cart.group.period);
+    check(!probe.hidden && Math.abs(probe.y - y) < 0.01, 'Crossings repeat at the same speed and time');
+    check(
+      (difficulty ? s.belts.some((b) => b.speed > 0) : s.belts.length === 0) &&
+        s.belts.some((b) => b.speed < 0) === (difficulty === 2),
+      'Walkway difficulty',
+    );
+    for (const b of s.belts) {
+      const sample = { x: b.x + 30, y: b.y, belts: [b], crossings: [], crowd: [] };
+      moveTerminal(sample, 0.1);
+      check(
+        Math.abs(sample.x - b.x - 30 - b.speed * 0.1) < 0.01,
+        'Walkway carries the player in its marked direction',
+      );
+    }
+  }
   function pilot() {
     const s = state;
-    if (s.wing) {
-      const gap = s.openings.find((p) => p.x + 54 > s.x);
-      const y = targetY(gap?.y ?? s.goal);
-      steer(y, !y || (gap && gap.x - s.x > 60) ? 'ArrowRight' : null);
-      if (!y && s.cooldown <= 0 && s.x < s.end - 140) tap(' ');
-    } else if (phase === 0 || (phase >= 5 && !isGrid())) {
-      const goal =
-        phase === 5 ? s.kiosks.find((k) => k.working) : phase === 6 ? s.tsa : { x: s.end, y: s.goal };
-      const close = s.x > goal.x - 55;
-      const y = targetY(close ? goal.y : 185);
-      steer(y, close && y ? null : 'ArrowRight');
-      if (!y && !close && s.cooldown <= 0 && s.x < goal.x - 150) tap(' ');
+    if (s.openings || (phase >= 5 && !isGrid())) {
+      if (s.openings) {
+        const gap = s.openings.find((p) => p.x + 54 > s.x);
+        const y = targetY(gap?.y ?? s.goal);
+        steer(y, !y || (gap && gap.x - s.x > 60) ? 'ArrowRight' : null);
+      } else {
+        const goal =
+          phase === 5 ? s.kiosks.find((k) => k.working) : phase === 6 ? s.tsa : { x: s.end, y: s.goal };
+        const close = s.x > goal.x - 55;
+        const seats = s.obstacles.find((o) => o.x + 80 > s.x && o.x < goal.x);
+        const belt = seats && s.belts.find((b) => Math.abs(b.x + b.length / 2 - seats.x) < 1);
+        const lane = belt ? (belt.speed > 0 ? belt.y : 444 - belt.y) : seats?.y === 150 ? 282 : 162;
+        const y = targetY(close ? goal.y : seats ? lane : 188);
+        const turning = seats && seats.x - s.x <= 86;
+        steer(y, (turning || close) && y ? null : 'ArrowRight');
+      }
+      if (s.dash <= 0 && s.cooldown <= 0 && s.crowd.some((p) => canDodge(s, p) && clearance(s, p) < 10))
+        tap(' ');
     } else if (isFight()) {
       const move = pattern(s);
       if (s.wind < 0.26 && move === 'dodge') {
@@ -129,12 +203,12 @@ async function runChecks() {
       tick();
       check(phase === 0 && clock() === 0, 'First move starts clock');
       if (!run) await backdrops.get('office').decode();
-      const initial = JSON.stringify(state.obstacles);
+      const initial = JSON.stringify(state);
       tap('ArrowUp');
       tick();
       tap('r');
       tick();
-      check(clock() === 0 && initial === JSON.stringify(state.obstacles), 'Instant retry preserves layout');
+      check(clock() === 0 && initial === JSON.stringify(state), 'Instant retry preserves layout');
       tap('ArrowUp');
       tick();
       tap('Escape');
@@ -154,6 +228,9 @@ async function runChecks() {
       tap(' ');
       tick();
       check(state.dash > 0 && state.cooldown > 0, 'Dash starts and has cooldown');
+      if (!run && !watch) checkHallRules();
+      tap('r');
+      const halls = [state];
       const seen = new Set(),
         defeated = new Set(),
         moves = new Set();
@@ -192,6 +269,7 @@ async function runChecks() {
             'Clear path through each bank of desks',
           );
           check(held.size === 0 && state.cooldown <= 0, 'Fresh movement controls after a fight');
+          halls.push(state);
           lastHall = state;
           tick();
         }
@@ -213,6 +291,8 @@ async function runChecks() {
           if (phase === 5) {
             if (!run) await backdrops.get('island').decode();
             terminal = state;
+            halls.push(state);
+            checkTerminalRules(terminal);
             firstGate = state.gate;
             check(state.kiosks.filter((k) => k.working).length === 3 - i, 'Correct working kiosk count');
             check(
@@ -310,6 +390,11 @@ async function runChecks() {
         tick(watch || f % 60 === 0);
         if (watch && f % 4 === 0) await wait(16);
       }
+      for (const hall of halls)
+        check(
+          hall.hits === 0,
+          'Collision in ' + (hall.wing?.name ?? (hall.kiosks ? 'airport' : 'office')) + ' seed ' + seed,
+        );
       check(screen === 'ending' && seen.size === 8, 'All stages lead to the island');
       check(defeated.size === i + 1 && opponents[i].every((b) => defeated.has(b.name)), 'Full boss lineup');
       check(
@@ -378,6 +463,7 @@ async function runChecks() {
         seed: runSeed,
         role: roles[i].role,
         officeRoute,
+        hallHits: halls.reduce((n, h) => n + h.hits, 0),
         time: format(splits[7]),
         stages: seen.size,
         penalties,

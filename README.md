@@ -20,12 +20,14 @@ Choose a mode above the scenarios with the mouse or Left and Right. Use Up and D
 
 ## Play
 
-- **Office and terminal.** Move with WASD or the arrow keys. Walk around desks and seats. Space dashes past coworkers and travelers. Let the dash recharge between uses.
+- **Office and terminal.** Move with WASD or the arrow keys. Space dashes past coworkers and travelers. Wait for the gold marker under someone’s feet to earn an instant recharge. Chain perfect dashes less than three seconds apart. A near miss while recharging shaves 0.55 seconds off the cooldown.
+- **Coworkers.** Sidestep the pink line when Sales shouts “QUICK QUESTION!” and let them crash into a desk or a coworker. On harder routes the intern predicts where you’re headed and HR guards a gap. Change direction when the gold square appears. In Chaos the executive assistant calls the crowd to your last position.
+- **Office props.** On Hard and Chaos, run into a chair to send it rolling or cross a door to slam it behind you. Free coffee and a working printer draw coworkers away. Everyone with a heart above their head is too distracted to stop you.
 - **Between bosses.** Follow the floor arrows to the next exit. Each new wing has tighter turns and a denser crowd of faster coworkers who spot you from farther away. Save a dash for the narrow gaps in the West Wing.
 - **Boss rush.** Tap Space to jab. Hold Down through every hit of a combo. Tap Up when the dodge cue appears. On a counter, release your guard and tap Space for four damage. The CISO only takes counters. Interrupt a fake-out with a jab when prompted. The Defense Secretary and President guard ordinary jabs.
 - **Driving.** Tap Left or Right to change lanes. Hold Up to boost. Hold Down as you cross a red light with a patrol. Arrows beside a car signal a merge. The second drive is longer and busier.
 - **Packing.** Click people and gear or use the arrows and Space. During a blackout, move the flashlight with the mouse or arrow keys. On touchscreens tap once to inspect a dark tile and again to pack it.
-- **Airport.** Dodge the crowd, walk to a green OK kiosk and check the gate on your boarding pass. Continue through the same terminal to the yellow TSA lane. Select the requested items, then head through the last crowd to the gate. Watch the signs and boarding pass for changes.
+- **Airport.** Watch the marked crossings. Let a tour pass, dash through a boarding wave or slip past a traveler checking their phone. Pink stripes warn of a luggage cart. On Hard and Chaos, enter a green walkway at either end to gain speed toward your gate. Pink belts run backward. Walk to a green OK kiosk and check the gate on your boarding pass. Continue through the same terminal to the yellow TSA lane. Select the requested items, then head through the last crowd to the gate. Watch the signs and boarding pass for changes.
 
 ## Race the clock
 
@@ -35,7 +37,7 @@ The clock starts on the first office movement or dash. Mistakes cost time. Pause
 - [Daily](http://localhost:4173/?daily=1) uses the same UTC date as a seed for everyone. Pick the same role to race the same layout.
 - [Seed](http://localhost:4173/?seed=463) accepts an integer from 0 through 4294967295. Copy the seed link from a result or give a friend the number and role. A localhost link requires a local copy of the game.
 
-Best times live in this browser and are grouped by role. Random runs share a record. Each date and each fixed seed has its own records. The HUD shows your last split difference against your fastest complete run and updates it if you fall behind during the next leg. Best leg times are tracked independently across completed runs. A star marks a new leg record. Older CTO and advisor times appear separately under “Back-to-back bosses” in their original categories. The IT manager keeps the same records. The earliest version's times appear under “Original course” in Random.
+Best times live in this browser and are grouped by role. Random runs share a record. Each date and each fixed seed has its own records. The HUD shows your last split difference against your fastest complete run and updates it if you fall behind during the next leg. Best leg times are tracked independently across completed runs. A star marks a new leg record. The experimental routes keep separate records. Existing bests appear under “Classic course”. Older CTO and advisor times appear separately under “Back-to-back bosses” in their original categories. The earliest version's times appear under “Original course” in Random.
 
 ## Browser tests
 
@@ -47,7 +49,7 @@ With the local server running, open any of these URLs in the [T3 Code browser](h
 - [Replay a seed](http://localhost:4173/?test=watch&seed=463) runs the same seed in all three scenarios.
 - [Check today's route](http://localhost:4173/?test=fast&daily=1) tests the daily challenge.
 
-The [test driver](test.js) reads game state to steer, sends keyboard and pointer events, and runs the normal frame updates. It checks the opening, pause and retry, boss lineups and attack patterns, road hazards, packing, airport continuity, security requests, endings, splits, and personal bests. Test scores stay in memory. Inspect `window.testResults` in the browser for the status, run data, and any failure stack. Automated runs check completion and game rules. Human playtesting is still needed to judge the difficulty.
+The [test driver](test.js) reads game state to steer, sends keyboard and pointer events, and runs the normal frame updates. It checks the opening, pause and retry, boss lineups and attack patterns, road hazards, packing, airport continuity, security requests, endings, splits, and personal bests. The pilot follows the openings, picks a lane at each bank of seats and times dashes to clear every office and airport leg without a collision penalty. Test scores stay in memory. Inspect `window.testResults` in the browser for the status, run data, and any failure stack. Automated runs check completion and game rules. Human playtesting is still needed to judge the difficulty.
 
 ## Publishing
 

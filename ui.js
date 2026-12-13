@@ -225,17 +225,17 @@ function help() {
     'help',
     'HOW TO PLAY',
     '<p>Get your family on a flight to the Pacific before anyone can book a follow-up meeting.</p>' +
-      row('OFFICE & GATE', 'Arrows / WASD to move. Space to dash.') +
+      row('OFFICE & GATE', 'Arrows / WASD. Space on gold refills dash.') +
       row('BOSS RUSH', 'Space jab / ↓ block / ↑ dodge. Follow cues.') +
       row('DRIVING', '← → steer. ↑ boost. ↓ brake for patrols.') +
       row('PACK & UNPACK', 'Click items or use arrows and Space.') +
-      row('AIRPORT', 'Green kiosk, then TSA, then your gate.') +
+      row('AIRPORT', 'Watch crossings. Green kiosk → TSA → gate.') +
       row('CLOCK', 'First move starts it. Mistakes add time.') +
       row('SHORTCUTS', 'Esc pauses. R retries. M toggles sound.'),
   );
   backButton();
 }
-function scoreKey(i, category, seed, version = i === 0 ? 'v2' : 'v3') {
+function scoreKey(i, category, seed, version = 'skills-v1') {
   return version + '.' + i + '.' + category + (category === 'random' ? '' : '.' + seed);
 }
 function best(i, category = mode, seed = mode === 'daily' ? utcDay() : chosenSeed) {
@@ -245,6 +245,10 @@ function records() {
   return roles
     .map((r, i) => {
       const b = best(i),
+        classic = read(
+          scoreKey(i, mode, mode === 'daily' ? utcDay() : chosenSeed, i === 0 ? 'v2' : 'v3'),
+          null,
+        ),
         shortCourse = i > 0 && read(scoreKey(i, mode, mode === 'daily' ? utcDay() : chosenSeed, 'v2'), null),
         legacy = read('record' + i, null);
       return (
@@ -255,6 +259,7 @@ function records() {
             b.legs.map((leg, j) => '<span>' + stages[j] + ' ' + format(leg) + '</span>').join('') +
             '</div>'
           : '') +
+        (classic ? '<small>Classic course ' + format(classic.time) + '</small>' : '') +
         (shortCourse ? '<small>Back-to-back bosses ' + format(shortCourse.time) + '</small>' : '') +
         (legacy && mode === 'random' ? '<small>Original course ' + format(legacy.time) + '</small>' : '') +
         '</div>'

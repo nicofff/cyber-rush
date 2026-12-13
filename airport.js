@@ -15,37 +15,71 @@ function setupAirport() {
   const end = tsa.x + [980, 1690, 2270][difficulty] + Math.floor(roll() * 120);
   const goal = choose(rows),
     gate = choose(['A', 'B', 'C']) + (10 + Math.floor(roll() * 28));
-  const groups = ['phone', 'runner', 'bag', 'family', 'walker'];
+  const crossings = [],
+    belts = [];
+  const patterns = shuffle(['tour', 'cart', 'wave', 'phone']);
+  let n = 0;
   for (const [start, stop] of [
     [140, first - 166],
     [last + 95, tsa.x - 166],
     [tsa.x + 110, end - 166],
   ]) {
-    let n = 0;
-    for (let x = start; x < stop; x += 240 - 30 * difficulty) {
-      const seat = choose(rows);
-      obstacles.push({ x: x + 42, y: seat, w: 70 });
-      if (difficulty === 2 && roll() < 0.35)
-        obstacles.push({ x: x + 42, y: choose(rows.filter((y) => y !== seat)), w: 70 });
-      for (let j = 0; j <= difficulty; j++) {
-        const base = x + 115 + j * 25;
-        if (base > stop) continue;
-        const type = groups[(n + Math.floor(roll() * 2)) % groups.length];
-        n++;
-        crowd.push({
-          x: base,
-          base,
-          y: choose(rows),
-          type,
-          kind: 5 + Math.floor(roll() * 4),
-          wait: 0,
-          seed: roll() * 6.28,
-          flip: true,
+    const rooms = Math.max(1, Math.floor((stop - start) / 290));
+    const spacing = (stop - start) / rooms;
+    for (let i = 0; i < rooms; i++, n++) {
+      const x = start + spacing * i;
+      const dir = choose([1, -1]);
+      const type = patterns[n % patterns.length];
+      const offset = roll() * 2.5;
+      addCrossing(x + spacing * 0.77, type, dir, offset);
+      if (difficulty === 2 && i % 2 === 1)
+        addCrossing(x + spacing * 0.19, type === 'cart' ? 'wave' : 'cart', -dir, offset + 0.9);
+      const seat = x + spacing * 0.48;
+      if (n % 3 === 1) {
+        for (const y of dir > 0 ? [150, 190, 230] : [228, 268, 308]) obstacles.push({ x: seat, y, w: 70 });
+        continue;
+      }
+      obstacles.push({ x: seat, y: 228, w: 70 });
+      if (difficulty > 0) {
+        const reverse = difficulty === 2 && n % 3 === 2;
+        belts.push({
+          x: seat - 76,
+          y: dir > 0 ? 162 : 282,
+          rail: dir > 0 ? 194 : 250,
+          speed: reverse ? -65 : 96,
+          length: 152,
         });
       }
     }
   }
+  function addCrossing(x, type, dir, offset) {
+    const speed = { tour: 84, cart: 205, wave: 124, phone: 98 }[type] + difficulty * 12;
+    const count = { tour: 3, cart: 1, wave: 4, phone: 1 }[type];
+    const spacing = type === 'tour' ? 0.55 : 0.32;
+    const period =
+      260 / speed + (count - 1) * spacing + (type === 'phone' ? 1.2 : 0) + 1.45 - difficulty * 0.18;
+    const group = { x, type, dir, offset, speed, period };
+    crossings.push(group);
+    for (let i = 0; i < count; i++) {
+      const p = {
+        x,
+        y: 0,
+        type,
+        kind: type === 'tour' ? 6 : 5 + i,
+        group,
+        delay: i * spacing,
+        wait: 0,
+        seed: roll() * 6,
+        flip: dir < 0,
+        width: type === 'cart' ? 25 : 18,
+      };
+      moveTraveler(p, 0);
+      crowd.push(p);
+    }
+  }
   state = airport = Object.assign(hallState(end, goal, obstacles, crowd, travelers), {
+    crossings,
+    belts,
     kiosks,
     tsa,
     gate,
@@ -58,47 +92,96 @@ function setupAirport() {
   });
 }
 function moveTraveler(p, time) {
-  const a = time * (1 + difficulty * 0.16) + p.seed;
-  const freeze = p.type === 'phone' ? Math.min(a % 4, 2) * Math.PI : a;
-  p.y =
-    222 +
-    Math.sin(freeze * (p.type === 'bag' ? 2.3 : p.type === 'runner' ? 1.85 : 1)) *
-      (p.type === 'family' ? 42 : 83);
-  p.x = p.base + (p.type === 'runner' ? 95 * Math.cos(a * 1.85) : 0);
-  p.flip = p.type === 'runner' ? Math.sin(a * 1.85) > 0 : Math.cos(freeze) < 0;
-  p.stopped = p.type === 'phone' && a % 4 >= 2;
+  const { offset, dir, speed, period } = p.group;
+  let t = (time + offset + period - p.delay) % period;
+  const stop = 114 / speed;
+  p.stopped = p.type === 'phone' && t >= stop && t < stop + 1.2;
+  if (p.type === 'phone') t -= clamp(t - stop, 0, 1.2);
+  const distance = t * speed;
+  p.y = dir > 0 ? 102 + distance : 344 - distance;
+  p.hidden = distance > 242;
+  if (p.hidden) p.evaded = p.close = false;
 }
-function touchesTraveler(s, p) {
-  const dx = Math.abs(s.x - p.x),
-    dy = Math.abs(s.y - p.y);
-  if (p.type === 'family') return dx < 23 && dy < 47;
-  if (p.type === 'bag') return dx < 16 && dy < 12;
-  return dx < 18 && dy < 16;
+function onWalkway(s, belt) {
+  return s.x >= belt.x && s.x <= belt.x + belt.length && Math.abs(s.y - belt.y) <= 30;
+}
+function moveTerminal(s, dt) {
+  for (const belt of s.belts) {
+    if (onWalkway(s, belt)) s.x += belt.speed * dt;
+  }
+  for (const c of s.crossings) {
+    const until = c.period - ((s.elapsed + c.offset) % c.period);
+    const warning = until < 0.85;
+    if (c.type === 'cart' && warning && !c.warning && Math.abs(c.x - s.x) < 330) beep(790, 0.17, 560);
+    c.warning = warning;
+  }
+  for (const p of s.crowd) {
+    p.wait -= dt;
+    moveTraveler(p, s.elapsed);
+  }
+}
+function drawCrossings(s, cam) {
+  for (const b of s.belts) {
+    const x = b.x - cam,
+      y = b.y;
+    if (x > 640 || x + b.length < 0) continue;
+    const color = b.speed > 0 ? mint : pink;
+    panel(x, y - 31, b.length, 56, '#25284d', '#151d3e');
+    for (const d of [-28, 20]) rect(x + 3, y + d, b.length - 6, 2, color);
+    const rail = b.rail - 5;
+    for (let i = 9; i < b.length - 5; i += 22) rect(x + i, rail, 4, 8, ink);
+    rect(x + 8, rail, b.length - 16, 3, color);
+    for (let i = 0; i < 6; i++) {
+      const pos = (((s.elapsed * b.speed) % 23) + 23) % 23;
+      const left = x + 4 + i * 23 + pos;
+      for (let k = 0; k < 6; k++) {
+        const xx = left + (b.speed > 0 ? k : 5 - k);
+        rect(xx, y - 12 + k, 3, 3, color);
+        rect(xx, y - 2 - k, 3, 3, color);
+      }
+    }
+  }
+  for (const c of s.crossings) {
+    const x = c.x - cam;
+    if (x < -35 || x > 675) continue;
+    const cart = c.type === 'cart';
+    const color = c.warning ? (cart ? pink : gold) : '#a6d2f67a';
+    for (let y = 127; y < 316; y += 15) {
+      if (cart) rect(x - 23, y, 46, 6, c.warning ? '#ff54727a' : '#a6d2f63d');
+      else for (const d of [-19, 17]) rect(x + d, y, 2, 7, color);
+    }
+    const y = c.dir > 0 ? 128 : 309;
+    if (c.type === 'phone') {
+      for (let i = 0; i < 5; i++) rect(x - 18 + i * 7, y - 5 + i * 2, 7, 5, white);
+    }
+    const title = { tour: 'TOUR', cart: 'CART', wave: 'GATE', phone: 'EXIT' }[c.type];
+    panel(x - 23, y - 8, 46, 16, ink, color, 1);
+    label(c.warning ? '! ' + title : title, x, y, 7, c.warning ? color : white);
+    for (let i = 0; i < 5; i++) rect(x - 5 + i, y + c.dir * (10 + i), 10 - i * 2, 2, color);
+  }
 }
 function drawTraveler(p, cam) {
   const x = p.x - cam;
-  if (x < -30 || x > 670) return;
-  if (p.type === 'bag') {
-    rect(x - 5, p.y - 24, 10, 10, ink);
-    rect(x - 3, p.y - 22, 6, 7, '#b6cbec');
-    panel(x - 9, p.y - 17, 18, 16, '#ec5485', '#601f56', 1);
-    rect(x - 6, p.y - 14, 2, 11, gold);
-    rect(x - 7, p.y, 4, 4, ink);
-    rect(x + 4, p.y, 4, 4, ink);
+  if (p.type === 'cart') {
+    panel(x - 21, p.y - 22, 42, 22, '#61557e', ink);
+    for (const i of [-16, 10]) rect(x + i, p.y - 2, 7, 6, ink);
+    for (let i = 0; i < 3; i++) {
+      const h = i === 1 ? 25 : 15;
+      panel(x - 18 + 12 * i, p.y - h - 7, 12, h, [pink, cyan, gold][i], ink, 1);
+      rect(x - 14 + 12 * i, p.y - h - 6, 2, h - 3, white);
+    }
+    rect(x - 20, p.y - 9, 40, 5, gold);
     return;
   }
-  const stride = p.stopped ? 0 : airport.elapsed * (p.type === 'runner' ? 19 : 9) + p.seed;
-  if (p.type === 'family') {
-    for (let i = 0; i < 3; i++)
-      person(x + (i % 2) * 6, p.y - 31 + i * 31, i === 1 ? 1.08 : 1.43, 5 + i, stride, p.flip);
-  } else {
-    person(x, p.y, 1.5, p.kind, stride, p.flip);
-    if (p.stopped) {
-      panel(x + 9, p.y - 26, 7, 12, cyan, ink, 1);
-      label('...', x, p.y - 53, 10, white);
-    }
-    if (p.type === 'runner')
-      for (let i = 0; i < 3; i++) rect(x + (p.flip ? 15 : -29), p.y - 12 - i * 6, 14, 1, cyan);
+  const stride = p.stopped ? 0 : airport.elapsed * (p.type === 'wave' ? 16 : 9) + p.seed;
+  person(x, p.y, 1.5, p.kind, stride, p.flip);
+  if (p.stopped) {
+    panel(x + 9, p.y - 26, 7, 12, cyan, ink, 1);
+    label('...', x, p.y - 53, 10, white);
+  }
+  if (p.type === 'tour') {
+    rect(x - 11, p.y - 46, 22, 5, gold);
+    rect(x - 7, p.y - 49, 14, 4, gold);
   }
 }
 function airportProgress() {
@@ -226,6 +309,11 @@ function terminalObjects(cam, objects) {
 }
 function terminalHint() {
   const s = airport;
+  const belt = s.belts.find((b) => onWalkway(s, b));
+  if (belt && !s.changed && (phase !== 5 || !passedKiosks()))
+    return belt.speed < 0
+      ? 'Wrong way! Dash or take the other lane'
+      : 'Express lane  /  Watch the crossing ahead';
   if (phase === 5) {
     return passedKiosks()
       ? '<< Go back to a green OK kiosk'

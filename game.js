@@ -172,10 +172,8 @@ function input(key) {
   } else if (isFight()) {
     if (key === 'action') jab();
     else if (key === 'up') dodge();
-  } else if (key === 'action' && state.cooldown <= 0) {
-    state.dash = 0.21;
-    state.cooldown = 1.35;
-    beep(240, 0.14, 870, 'triangle', 0.1);
+  } else if (key === 'action' && state.cooldown <= 0 && state.dash <= 0 && state.stun <= 0) {
+    startDash(state);
   }
 }
 function loop(now) {
@@ -318,63 +316,6 @@ const westWing = {
     'Quick! Define cyber!',
   ],
 };
-function officeDesks(end) {
-  const obstacles = [],
-    rows = [153, 228, 301];
-  let route = 1;
-  for (let x = 270; x < end - 110; x += 195) {
-    route = (route + choose([1, 2])) % 3;
-    const blocked = shuffle(rows.filter((_, i) => i !== route));
-    for (const y of blocked.slice(0, roll() < 0.36 + difficulty * 0.18 ? 2 : 1))
-      obstacles.push({ x, y, w: 86 });
-  }
-  return obstacles;
-}
-function setupOffice(round = 0) {
-  const crowd = [],
-    openings = [];
-  let end = 1310 + difficulty * 285;
-  let count = 7 + difficulty * 4;
-  let obstacles, wing;
-  if (!round) obstacles = officeDesks(end);
-  else {
-    wing = difficulty === 1 ? executiveFloor : round === 1 ? commandCenter : westWing;
-    const columns = 2 + difficulty + round;
-    const spacing = 242 - 14 * (difficulty + round);
-    end = 275 + (columns - 1) * spacing + 185;
-    count = columns * 2 + round;
-    obstacles = [];
-    let top = roll() < 0.5;
-    for (let i = 0; i < columns; i++) {
-      // Overlap collision boxes so each bank funnels the player through one opening.
-      const middle = round === 2 && i % 3 === 1;
-      const rows = middle ? [150, 190, 268, 308] : top ? [156, 196, 236] : [224, 264, 304];
-      const x = 275 + i * spacing;
-      openings.push({ x, y: middle ? 222 : top ? 282 : 162 });
-      for (const y of rows) obstacles.push({ x, y, w: 86 });
-      if (!middle) top = !top;
-    }
-  }
-  const rows = wing ? [162, 222, 282] : [153, 228, 301];
-  for (let i = 0; i < count; i++) {
-    const x = 240 + ((end - 310) * (i + 0.35 * roll())) / count;
-    const y = choose(
-      rows.filter(
-        (y) => !obstacles.some((o) => Math.abs(o.y - y + 7) < 21 && Math.abs(o.x - x) < o.w / 2 + 14),
-      ),
-    );
-    crowd.push({ x, y, kind: 1 + (i % 4), flip: true, seed: i * 1.91, wait: wing ? 0.85 : 0 });
-  }
-  state = hallState(end, 228, obstacles, crowd, wing?.lines ?? chatter[difficulty]);
-  state.round = round;
-  state.wing = wing;
-  state.openings = openings;
-  state.speed = 45 + difficulty * 14 + round * 12;
-  state.sight = 215 + round * 30;
-  if (wing) {
-    $('status').textContent = wing.name + '. Reach the exit to face ' + opponents[difficulty][round].name;
-  }
-}
 function hallState(end, goal, obstacles, crowd, lines) {
   return {
     x: 60,
@@ -383,7 +324,11 @@ function hallState(end, goal, obstacles, crowd, lines) {
     goal,
     obstacles,
     crowd,
-    dash: 0,
+    dash: -1,
+    chain: 0,
+    chainTime: 0,
+    boostTime: 0,
+    hits: 0,
     cooldown: 0,
     immune: 0,
     stun: 0,
@@ -396,12 +341,77 @@ function hallState(end, goal, obstacles, crowd, lines) {
   };
 }
 function blocked(x, y) {
+  if (state.belts?.some((b) => x > b.x + 8 && x < b.x + b.length - 8 && Math.abs(y - b.rail) < 6))
+    return true;
   return state.obstacles.some((o) => Math.abs(o.x - x) < o.w / 2 + 9 && Math.abs(y - o.y + 7) < 21);
 }
+function clearance(s, p) {
+  return Math.max(Math.abs(s.x - p.x) - (p.width ?? 18), Math.abs(s.y - p.y) - 16);
+}
+function canDodge(s, p) {
+  const reach = p.rush ? 42 : 23;
+  return !p.hidden && !p.target?.lured && !p.passed && p.wait <= 0 && clearance(s, p) <= reach;
+}
+function startDash(s) {
+  s.dash = 0.21;
+  const target = s.crowd.filter((p) => canDodge(s, p)).sort((a, b) => clearance(s, a) - clearance(s, b))[0];
+  if (target) {
+    target.passed = true;
+    if (phase < 2 && !target.rush) stunCoworker(target);
+    s.cooldown = 0;
+    s.chain = s.chainTime > 0 ? s.chain + 1 : 1;
+    s.chainTime = 3;
+    s.boost = 'PERFECT x' + s.chain;
+    s.boostTime = 0.85;
+    beep(520 + Math.min(8, s.chain) * 80, 0.18, 1550);
+  } else {
+    s.cooldown = 1.35;
+    beep(240, 0.14, 870, 'triangle', 0.1);
+  }
+}
+function passCrowd(s, p) {
+  if (p.hidden || p.wait > 0 || p.target?.lured) return;
+  const distance = clearance(s, p);
+  if (distance >= 0) {
+    if (distance < 11 && s.dash <= 0 && s.cooldown > 0) p.close = true;
+    if (distance > 12) {
+      p.evaded = false;
+      if (p.close && !p.passed && s.x > p.x && s.cooldown > 0 && s.dash <= 0) {
+        p.passed = true;
+        s.cooldown = Math.max(0, s.cooldown - 0.55);
+        s.boost = 'NEAR MISS';
+        s.boostTime = 0.7;
+        beep(480, 0.09, 820);
+      }
+      p.close = false;
+    }
+    return;
+  }
+  p.passed = true;
+  // Let the last few frames of a dash clear a crossing, even between input samples.
+  if (s.dash > -0.065) p.evaded = true;
+  if (p.evaded || s.immune > 0) return;
+  penalty(2, phase < 2 ? 'IT SUPPORT' : 'CROWD SURF');
+  s.hits++;
+  s.chainTime = s.boostTime = 0;
+  s.immune = 1.25;
+  s.stun = 0.22;
+  p.wait = 1.6;
+}
 function walk(dt) {
+  // Keep fast crossings and the ends of dashes consistent on slower displays.
+  while (dt > 0) {
+    const step = Math.min(dt, 1 / 90);
+    const hall = state;
+    walkStep(step);
+    if (state !== hall) break;
+    dt -= step;
+  }
+}
+function walkStep(dt) {
   const s = state;
   if (phase >= 5) s.elapsed += dt;
-  for (const key of ['dash', 'cooldown', 'immune', 'stun', 'talk']) s[key] -= dt;
+  for (const key of ['dash', 'cooldown', 'immune', 'stun', 'talk', 'boostTime', 'chainTime']) s[key] -= dt;
   let dx = Number(held.has('right')) - Number(held.has('left')),
     dy = Number(held.has('down')) - Number(held.has('up'));
   if (s.dash > 0 && !dx && !dy) dx = s.flip ? -1 : 1;
@@ -418,31 +428,13 @@ function walk(dt) {
     if (!blocked(s.x, y)) s.y = y;
     s.walking += dt * 17;
   } else s.walking = 0;
-  for (const p of s.crowd) {
-    p.wait -= dt;
-    if (phase < 2) {
-      const dx = s.x - p.x,
-        dy = s.y - p.y,
-        dist = Math.hypot(dx, dy);
-      if (dist < s.sight && dist > 1 && p.wait <= 0) {
-        const d = (s.speed * dt) / dist;
-        p.flip = dx < 0;
-        if (!blocked(p.x + dx * d, p.y)) p.x += dx * d;
-        if (!blocked(p.x, p.y + dy * d)) p.y += dy * d;
-      }
-    } else {
-      moveTraveler(p, s.elapsed);
-    }
-    const touching = phase < 2 ? Math.abs(s.x - p.x) < 18 && Math.abs(s.y - p.y) < 16 : touchesTraveler(s, p);
-    if (touching && s.dash <= 0 && s.immune <= 0) {
-      penalty(2, phase < 2 ? 'IT SUPPORT' : 'CROWD SURF');
-      s.immune = 1.25;
-      s.stun = 0.22;
-      p.wait = 1.6;
-    }
-  }
+  if (phase < 2) moveOffice(s, dt, dx, dy);
+  else moveTerminal(s, dt);
+  for (const p of s.crowd) passCrowd(s, p);
   if (s.talk <= 0) {
-    const p = s.crowd.filter((p) => p.type !== 'bag' && p.x > s.x + 52 && p.x < s.x + 355).at(-1);
+    const p = s.crowd
+      .filter((p) => !p.hidden && p.type !== 'cart' && p.wait <= 0 && p.x > s.x + 52 && p.x < s.x + 355)
+      .at(-1);
     if (p) {
       s.speaker = p;
       s.speech = s.lines.shift();
@@ -559,15 +551,17 @@ function desk(x, y, w) {
 function drawHall() {
   const s = state,
     cam = clamp(s.x - 188, 0, s.end - 565);
+  const ready = s.cooldown <= 0 && s.dash <= 0 && s.stun <= 0;
   hallWall(cam);
   if (phase < 2) {
     for (const gap of s.openings) {
       const x = gap.x - cam;
       const y = gap.y - 7;
       rect(x - 55, y - 14, 110, 28, '#16183985');
-      for (const d of [-14, 13]) rect(x - 45, y + d, 90, 1, s.wing.color);
-      for (const offset of [-45, -6, 33]) arrow(x + offset, y, s.wing.color);
+      for (const d of [-14, 13]) rect(x - 45, y + d, 90, 1, s.wing?.color ?? mint);
+      for (const offset of [-45, -6, 33]) arrow(x + offset, y, s.wing?.color ?? mint);
     }
+    drawOfficeFloor(s, cam);
     const x = s.end - cam - 9,
       y = s.goal;
     panel(x, y - 56, 59, 70, '#193952', mint);
@@ -576,17 +570,20 @@ function drawHall() {
     label('EXIT', x + 30, y - 47, 9);
     if (x > 640 && s.x > s.end - 460) arrow(618, s.goal - 8, gold);
   }
+  if (phase >= 5) drawCrossings(s, cam);
   const objects = s.obstacles.map((o) => ({ y: o.y, paint: () => desk(o.x - cam, o.y, o.w) }));
   if (phase >= 5) terminalObjects(cam, objects);
   for (const p of s.crowd)
-    if (p.x > cam - 40 && p.x < cam + 680)
+    if (!p.hidden && p.x > cam - 40 && p.x < cam + 680) {
+      if (ready && canDodge(s, p)) {
+        rect(p.x - cam - 17, p.y + 1, 34, 4, gold);
+        rect(p.x - cam - 12, p.y + 5, 24, 2, gold);
+      }
       objects.push({
         y: p.y,
-        paint: () =>
-          phase < 2
-            ? person(p.x - cam, p.y, 1.5, p.kind, p.wait > 0 ? 0 : stageTime * 9 + p.seed, p.flip)
-            : drawTraveler(p, cam),
+        paint: () => (phase < 2 ? drawCoworker(p, cam) : drawTraveler(p, cam)),
       });
+    }
   objects.push({
     y: s.y,
     paint: () => {
@@ -598,21 +595,21 @@ function drawHall() {
     },
   });
   objects.sort((a, b) => a.y - b.y).forEach((o) => o.paint());
-  if (s.talk > 0.28 && s.speaker) {
+  if (s.talk > 0.28 && s.speaker && !s.speaker.hidden && !s.speaker.cue && Math.abs(s.speaker.x - s.x) > 90) {
     const p = s.speaker,
       x = p.x - cam;
-    const near = Math.abs(s.x - p.x) < 130;
-    const y = near ? Math.min(p.y - 66, s.y - 90) : p.y - 66;
-    if (x > 15 && x < 625) bubble(s.speech, x, Math.max(64, y));
+    if (x > 15 && x < (phase > 5 ? 320 : 625) && noticeLife <= 0) bubble(s.speech, x, 70);
   }
   footer();
-  const target = s.wing
-    ? 'Reach the EXIT  /  Next up  ' + opponents[difficulty][s.round].name
-    : phase === 0
-      ? 'Reach the EXIT  /  WASD or arrows'
-      : terminalHint();
-  copy(started === null ? 'Move to start the clock  /  WASD or arrows' : target, 14, 341, 17, white, 'left');
-  label(s.cooldown > 0 ? 'CHARGING' : 'SPACE: DASH', 625, 342, 9, s.cooldown > 0 ? '#aaa2d3' : cyan, 'right');
+  const hint = phase < 2 ? officeHint(s) : terminalHint();
+
+  const perfect = ready && s.crowd.some((p) => canDodge(s, p));
+  const color = perfect ? gold : ready ? cyan : '#aaa2d3';
+  copy(started === null ? 'Move to start the clock  /  WASD or arrows' : hint, 14, 341, 17, white, 'left');
+  if (s.boostTime > 0) label(s.boost, 448, 342, 8, mint);
+  label(perfect ? 'DASH NOW!' : ready ? 'SPACE: DASH' : 'CHARGING', 625, 338, 9, color, 'right');
+  rect(526, 349, 99, 3, '#443765');
+  rect(526, 349, 99 * clamp(1 - s.cooldown / 1.35, 0, 1), 3, color);
 }
 
 const gear = [
