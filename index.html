@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Cyber Rush</title>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="preload" href="assets/press.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/vt323.woff2" as="font" type="font/woff2" crossorigin />
+  </head>
+  <body>
+    <main id="arcade" aria-label="Cyber Rush">
+      <div id="sky"></div>
+      <div id="stars" aria-hidden="true"></div>
+      <section id="home">
+        <h1 aria-label="Cyber Rush"><canvas id="logo" width="200" height="110"></canvas></h1>
+        <nav id="menu" aria-label="Main menu"></nav>
+      </section>
+      <div id="stage" hidden>
+        <canvas id="game" width="1280" height="720" aria-label="Cyber Rush game"></canvas>
+        <button id="pause" aria-label="Pause game" class="utility"></button>
+      </div>
+      <section id="overlay" hidden></section>
+      <aside id="tools">
+        <button class="utility" id="sound" aria-label="Mute sound"></button>
+        <button class="utility" id="fullscreen" aria-label="Full screen"></button>
+      </aside>
+      <div id="hints"></div>
+      <div id="touch" hidden></div>
+      <div role="status" class="sr" id="status"></div>
+    </main>
+    <script src="art.js"></script>
+    <script src="game.js"></script>
+    <script src="roads.js"></script>
+    <script src="bosses.js"></script>
+    <script src="airport.js"></script>
+    <script src="prologue.js"></script>
+    <script src="ending.js"></script>
+    <script src="ui.js"></script>
+  </body>
+</html>

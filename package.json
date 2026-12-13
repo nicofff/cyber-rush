@@ -1,0 +1,10 @@
+{
+  "name": "cyber-rush",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build": "node scripts/build-site.mjs",
+    "start": "node server.cjs",
+    "dev": "node server.cjs"
+  }
+}
