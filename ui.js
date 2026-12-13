@@ -134,6 +134,14 @@ function backButton() {
   select(0, false);
 }
 function home() {
+  if (!testMode && location.protocol !== 'file:' && new URLSearchParams(location.search).has('stage')) {
+    history.replaceState(
+      null,
+      '',
+      location.pathname + (mode === 'seed' ? '?seed=' + chosenSeed : mode === 'daily' ? '?daily=1' : ''),
+    );
+  }
+  practice = null;
   view('home');
   $('menu').replaceChildren();
   button($('menu'), 'START RUN', scenarios, 'play');
@@ -231,7 +239,7 @@ function help() {
       row('PACK & UNPACK', 'Click items or use arrows and Space.') +
       row('AIRPORT', 'Watch crossings. Green kiosk → TSA → gate.') +
       row('CLOCK', 'First move starts it. Mistakes add time.') +
-      row('SHORTCUTS', 'Esc pauses. R retries. M toggles sound.'),
+      row('SHORTCUTS', 'J jumps. Esc pauses. R retries. M mutes.'),
   );
   backButton();
 }
@@ -288,10 +296,12 @@ function pauseGame() {
       (phase < 0 ? 'Prologue' : stageName()) +
       '</p><p>Seed ' +
       runSeed +
-      ' / R to retry this route</p>',
+      (practice ? ' / R to retry this jump' : ' / R to retry this route') +
+      '</p>',
   );
   button($('options'), 'RESUME', resume, 'play');
-  button($('options'), 'RESTART RUN', () => start(difficulty, true, true));
+  button($('options'), practice ? 'RETRY JUMP' : 'RESTART RUN', () => start(difficulty, true, true));
+  button($('options'), 'STAGE SELECT', openPicker);
   button($('options'), 'MAIN MENU', home);
   select(0, false);
 }
@@ -303,14 +313,16 @@ function resume() {
 }
 let result;
 function finish() {
-  const time = splits.at(-1),
+  const time = splits.at(-1) ?? 0,
     record = !previous || time < previous.time;
   const legs = splits.map((split, i) => split - (splits[i - 1] || 0));
   const fastest = legs.map((t, i) => Math.min(t, previous?.legs[i] ?? Infinity));
-  const saved = save(scoreKey(difficulty, runMode, runSeed), {
-    ...(record ? { time, splits, seed: runSeed } : previous),
-    legs: fastest,
-  });
+  const saved =
+    !practice &&
+    save(scoreKey(difficulty, runMode, runSeed), {
+      ...(record ? { time, splits, seed: runSeed } : previous),
+      legs: fastest,
+    });
   result = { time, record, legs, saved };
   view('ending');
   $('overlay').innerHTML = '<button id="skip">ENTER / TAP &nbsp; SKIP &gt;</button>';
@@ -320,6 +332,18 @@ function finish() {
   drawHorizon(reduceMotion.matches ? 2.15 : 0);
 }
 function resultsScreen() {
+  if (practice) {
+    dialog(
+      'finish',
+      'PRACTICE COMPLETE',
+      '<p>' + roles[difficulty].role + ' / ' + practice.title + '</p><p>No score saved</p>',
+    );
+    button($('options'), 'RETRY JUMP', () => start(difficulty, true, true), 'play');
+    button($('options'), 'STAGE SELECT', openPicker);
+    button($('options'), 'MAIN MENU', home);
+    select(0, false);
+    return;
+  }
   const { time, record, legs, saved } = result;
   dialog(
     'finish',
@@ -392,6 +416,14 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
+  if (e.key.toLowerCase() === 'j' && !e.repeat) {
+    openPicker();
+    return;
+  }
+  if (screen === 'practice' && (e.key === 'Escape' || e.key.toLowerCase() === 'p')) {
+    buttons.at(-1).click();
+    return;
+  }
   if (e.key.toLowerCase() === 'r' && !e.repeat && ['play', 'pause', 'ending', 'finish'].includes(screen)) {
     start(difficulty, true, true);
     return;
@@ -426,7 +458,8 @@ window.addEventListener('keydown', (e) => {
     else home();
   } else if (key === 'action') buttons[selected]?.click();
   else {
-    select(selected + (['up', 'left'].includes(key) ? -1 : 1));
+    const step = screen === 'practice' && ['up', 'down'].includes(key) ? 2 : 1;
+    select(selected + (['up', 'left'].includes(key) ? -step : step));
     document.activeElement.blur();
   }
 });
@@ -503,7 +536,9 @@ function touchControls() {
     pad(actions, 'action', 'DASH');
   }
 }
-home();
+$('jump').onclick = openPicker;
+if (!testMode && params.has('stage')) practiceLink();
+else home();
 if (testMode) {
   const script = document.createElement('script');
   script.src = new URL('test.js', document.currentScript.src).href;

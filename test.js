@@ -108,6 +108,61 @@ async function runChecks() {
       Math.abs(dy) > 4 ? (dy > 0 ? 'ArrowDown' : 'ArrowUp') : null,
     );
   }
+  function checkPractice(role, terminal, originalGate) {
+    const recordsBefore = JSON.stringify([...testStorage]);
+    const seed = runSeed;
+    const entries = practiceStages(role);
+    for (const [index, entry] of entries.entries()) {
+      tap('j');
+      check(screen === 'practice', 'Stage selector opens');
+      $('roles').children[role].click();
+      $('seed').value = seed;
+      $('jumps').children[index].click();
+      tick();
+      check(
+        practice?.key === entry.key && phase === entry.phase && runSeed === seed && difficulty === role,
+        'Jump to ' + entry.title,
+      );
+      if (phase === 1)
+        check(state.round === entry.round && isFight() === !entry.chase, 'Correct boss or wing');
+      if (phase >= 5 && phase <= 7) {
+        check(
+          JSON.stringify(airport.nodes) === JSON.stringify(terminal.nodes) &&
+            airport.tsa.id === terminal.tsa.id &&
+            airport.gate === originalGate,
+          'Same seeded terminal in practice',
+        );
+        check(!!isGrid() === (entry.key === 'tray'), 'Separate checkpoint and tray jumps');
+        if (isGrid())
+          check(
+            state.required.every((x) => [...packed, 'Shoes', 'Watch'].includes(x)),
+            'Loaded luggage for TSA practice',
+          );
+      }
+      if (entry.key === 'gate') {
+        const before = state;
+        tap('j');
+        tap('Escape');
+        check(screen === 'play' && state === before, 'Cancel picker without losing progress');
+        tap('ArrowUp');
+        tick(false);
+        tap('r');
+        check(
+          phase === 7 && state !== before && clock() === 0 && runSeed === seed,
+          'Retry the selected gate on the same seed',
+        );
+      }
+      if (entry.key === 'ending') {
+        tap('Enter');
+        check(
+          screen === 'finish' && !result.saved && JSON.stringify([...testStorage]) === recordsBefore,
+          'Practice never writes a score',
+        );
+        tap('Escape');
+        check(screen === 'home' && !practice, 'Leaving practice restores normal play');
+      }
+    }
+  }
   function checkHallRules() {
     function resetHall() {
       tap('r');
@@ -521,6 +576,7 @@ async function runChecks() {
       });
       if (watch) await wait(900);
       tap('Escape');
+      if (run < 3 && !watch) checkPractice(i, terminal, firstGate);
       if (run % 3 === 2) await wait(0);
     }
     results.status = 'passed';

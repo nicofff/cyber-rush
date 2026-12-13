@@ -1,7 +1,10 @@
 'use strict';
 
+function officeWing(role, round) {
+  return round ? (role === 1 ? executiveFloor : round === 1 ? commandCenter : westWing) : null;
+}
 function setupOffice(round = 0) {
-  const wing = round ? (difficulty === 1 ? executiveFloor : round === 1 ? commandCenter : westWing) : null;
+  const wing = officeWing(difficulty, round);
   const map = floorPlan(5 + difficulty, 4 + difficulty);
   const { nodes, cols, rows } = map;
   const edge = choose([0, cols - 1]),

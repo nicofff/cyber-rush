@@ -40,6 +40,12 @@ The clock starts on the first office movement or dash. Mistakes cost time. Pause
 
 Best times live in this browser and are grouped by role. Random runs share a record. Each date and each fixed seed has its own records. The HUD shows your last split difference against your fastest complete run and updates it if you fall behind during the next leg. Best leg times are tracked independently across completed runs. A star marks a new leg record. The experimental routes keep separate records. Existing bests appear under “Classic course”. Older CTO and advisor times appear separately under “Back-to-back bosses” in their original categories. The earliest version's times appear under “Original course” in Random.
 
+## Stage select
+
+Press **J** or choose **Stage Select** on the title or pause screen. Choose a role and seed, then a scene, wing, boss or stage. During a run, the picker starts on your current stage and seed. Esc returns to the paused action without changing the run. Selecting a jump starts practice and disables score saving. R retries the original jump with the same seed. Choose Main Menu and start a run to race for records again.
+
+[Open stage select](http://localhost:4173/?stage=select) or bookmark a jump such as [CTO check-in](http://localhost:4173/?stage=checkin&role=cto&seed=463) or [NatSec gate rush](http://localhost:4173/?stage=gate&role=natsec&seed=463). The URL updates when you select a stage. Practice recreates the seeded layouts and packed gear. Airport jumps start with a fresh crowd clock and the walk to TSA begins at a working kiosk.
+
 ## Browser tests
 
 With the local server running, open any of these URLs in the [T3 Code browser](https://t3.codes/). No console setup is required.

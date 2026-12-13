@@ -80,8 +80,12 @@ function stageName() {
   return state.wing?.name ?? stages[phase];
 }
 let runSeed, runMode;
-function start(index, skip = false, retry = false) {
-  if (!retry) {
+function start(index, skip = false, retry = false, jump = null) {
+  if (!retry) practice = jump;
+  if (practice) {
+    runMode = 'seed';
+    runSeed = practice.seed;
+  } else if (!retry) {
     runMode = mode;
     runSeed =
       runMode === 'daily'
@@ -96,11 +100,12 @@ function start(index, skip = false, retry = false) {
   started = null;
   splits = [];
   penalties = 0;
-  previous = best(index, runMode, runSeed);
+  previous = practice ? null : best(index, runMode, runSeed);
   packed = [];
   view('play');
   lastFrame = performance.now();
-  enter(skip ? 0 : -2);
+  if (practice) enterPractice();
+  else enter(skip ? 0 : -2);
 }
 function enter(index, { round = 0, chase = false } = {}) {
   phase = index;
@@ -227,7 +232,10 @@ function hud() {
   label(stageName().toUpperCase(), 79, 17, 10, white, 'left');
   for (let i = 0; i < 8; i++) rect(15 + i * 28, 30, 25, 4, i < phase ? mint : i === phase ? gold : '#48416f');
   label(format(clock()), 581, 23, 15, gold, 'right');
-  if (previous) {
+  if (practice) {
+    copy('PRACTICE   /   J to jump', 250, 13, 14, mint, 'left');
+    copy('Seed ' + runSeed, 250, 30, 14, cyan, 'left');
+  } else if (previous) {
     const i = splits.length - 1;
     const delta = clock() - previous.splits[phase];
     const diff = (delta > 0 || i < 0 ? delta : splits[i] - previous.splits[i]) / 1000;
@@ -595,7 +603,7 @@ function drawHall() {
   const perfect = ready && s.crowd.some((p) => canDodge(s, p));
   const color = perfect ? gold : ready ? cyan : '#aaa2d3';
   copy(
-    started === null ? 'WASD / arrows   Gold is you   Green is the exit' : hint,
+    started === null && phase === 0 ? 'WASD / arrows   Gold is you   Green is the exit' : hint,
     14,
     341,
     17,
@@ -685,6 +693,7 @@ function cell(i) {
   return [18 + (i % 4) * 96, 86 + Math.floor(i / 4) * 78];
 }
 function pick() {
+  if (started === null) started = performance.now();
   const s = state,
     item = s.items[s.cursor];
   if (s.done.includes(item)) return;
