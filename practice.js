@@ -53,8 +53,7 @@ function enterPractice() {
 
 function launchPractice(role, entry, seed) {
   if (!testMode && location.protocol !== 'file:') {
-    const query = new URLSearchParams({ stage: entry.key, role: practiceRoles[role], seed });
-    history.replaceState(null, '', '?' + query);
+    history.replaceState(null, '', gameLink({ stage: entry.key, role: practiceRoles[role], seed }));
   }
   start(role, true, false, { ...entry, seed });
 }

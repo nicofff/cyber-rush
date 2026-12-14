@@ -1,12 +1,18 @@
-# Cyber Rush
+# Cyber Rush 3D
 
-[Play Cyber Rush](https://nicofff.github.io/cyber-rush/) · [Race today's route](https://nicofff.github.io/cyber-rush/?daily=1)
+[Play locally](http://localhost:4173/) · [Stage select](http://localhost:4173/?stage=select&role=natsec) · [Published 2D game](https://nicofff.github.io/cyber-rush/)
 
 It's Friday at 4:59. The IT manager gets a ransom note. The CTO gets 99+ [Slack](https://slack.com/) notifications. The national security advisor finds out on live TV. All three have the same disaster recovery plan.
 
 Six months earlier, you put three one-way tickets to Fiji behind glass. Watch the case snap shut or skip straight to the office. If your device prefers reduced motion, the opening scenes show their final frames immediately.
 
-Open [index.html](index.html) directly or run `npm start` with [Node.js](https://nodejs.org/) and open [Cyber Rush](http://localhost:4173/). The game and browser tests have no package dependencies. The local server listens on the loopback interface. Set `PORT` to use a different port.
+Open [index.html](index.html) directly or run `npm start` with [Node.js](https://nodejs.org/) and open [Cyber Rush](http://localhost:4173/). The engine and fonts ship with the game, so playing and running the browser tests require no package installation. The local server listens on the loopback interface. Set `PORT` to use a different port.
+
+## The 3D experiment
+
+The game uses [Three.js](https://threejs.org/) and [WebGL 2](https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext) to draw animated characters, scenery, vehicles and props. The camera follows you from above in the office and terminal, moves ringside for the boss fights and follows the car on the freeway. The map, controls and timing rules stay the same. Dialogue and the HUD use a separate 2D layer.
+
+Try the [office](http://localhost:4173/?stage=office&role=cto&seed=463), [freeway](http://localhost:4173/?stage=drive&role=natsec&seed=463) or [airport](http://localhost:4173/?stage=checkin&role=natsec&seed=463) on seed 463. Browsers without WebGL 2 automatically use the original art. Add `classic=1` to a URL to [compare the same airport in 2D](http://localhost:4173/?stage=checkin&role=natsec&seed=463&classic=1). The two editions keep separate best times.
 
 ## Choose a crisis
 
@@ -51,6 +57,7 @@ Press **J** or choose **Stage Select** on the title or pause screen. Choose a ro
 With the local server running, open any of these URLs in the [T3 Code browser](https://t3.codes/). No console setup is required.
 
 - [Quick check](http://localhost:4173/?test=fast) plays all three scenarios with a simulated clock.
+- [2D fallback check](http://localhost:4173/?test=fast&classic=1) plays all three scenarios with the original renderer.
 - [Watch the playthrough](http://localhost:4173/?test=watch) renders the same runs at accelerated speed. Let the driver control the game until the report appears.
 - [Layout sweep](http://localhost:4173/?test=soak) plays 60 runs across seeds 457 through 516.
 - [Replay a seed](http://localhost:4173/?test=watch&seed=463) runs the same seed in all three scenarios.
@@ -64,6 +71,8 @@ Pushes to `main` run the [Pages workflow](.github/workflows/pages.yml). Run `npm
 
 ## Art and fonts
 
-The game uses full-resolution [WebP](https://developers.google.com/speed/webp) backgrounds. Only the title image loads at startup. After changing a source PNG, run `npm run encode-art` with [cwebp](https://developers.google.com/speed/webp/docs/cwebp) installed and commit the updated WebP files. The deployment uses the encoded files directly.
+The 3D sets are built in code. After changing engine imports or dependencies, run `npm ci` and `npm run bundle:3d`, then commit the generated [engine bundle](engine.js) and font files. The [bundler](scripts/build-engine.mjs) includes the [Three.js license](https://github.com/mrdoob/three.js/blob/r180/LICENSE) and copies [Archivo Black](https://fonts.google.com/specimen/Archivo+Black) with its [license](assets/archivo-black-LICENSE.txt).
+
+The 2D edition uses full-resolution [WebP](https://developers.google.com/speed/webp) backgrounds. Only the title image loads at startup. After changing a source PNG, run `npm run encode-art` with [cwebp](https://developers.google.com/speed/webp/docs/cwebp) installed and commit the updated WebP files. The deployment uses the encoded files directly.
 
 The [art notes](assets/prompts.md) include the background prompts. [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) and [VT323](https://fonts.google.com/specimen/VT323) are bundled locally with their [Press Start 2P license](assets/press-LICENSE.txt) and [VT323 license](assets/vt323-LICENSE.txt).

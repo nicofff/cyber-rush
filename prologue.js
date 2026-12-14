@@ -99,8 +99,8 @@ function beginStoryScene() {
       memory.flat().join(' '),
   ];
   const scene = flashback ? 3 : difficulty;
-  state = { soundIndex: 0, image: loadBackdrop(prologueArt[scene], 'high') };
-  if (!flashback) loadBackdrop('home');
+  state = { soundIndex: 0, image: studio ? null : loadBackdrop(prologueArt[scene], 'high') };
+  if (!studio && !flashback) loadBackdrop('home');
   $('status').textContent = (flashback ? '' : 'Friday, 4:59 PM. ') + descriptions[scene];
 }
 
@@ -135,14 +135,15 @@ function story() {
   const scene = phase === -1 ? 3 : difficulty;
   const image = state.image;
   // Slow connections should not eat the opening beats of the scene.
-  if (!image.complete) {
+  if (!studio && !image.complete) {
     stageTime = 0;
     rect(0, 0, 640, 360, ink);
     label('LOADING...', 320, 180, 10, cyan);
     return;
   }
   const time = reduceMotion.matches ? 4 : stageTime;
-  if (image.naturalWidth) g.drawImage(image, 0, 0, 640, 360);
+  if (studio) studio.story(scene, time);
+  else if (image.naturalWidth) g.drawImage(image, 0, 0, 640, 360);
   else rect(0, 0, 640, 360, ink);
   const cue = cues[scene][state.soundIndex];
   if (cue && stageTime >= cue[0]) {
@@ -356,7 +357,7 @@ function glassDoor(time) {
   if (time > 1.73) rect(x - 2, y - 1, 10, 4, gold);
 }
 
-function flashbackScene(time) {
+function classicCase(time) {
   g.save();
   rect(270, 72, 177, 142, '#48102961');
   rect(265, 69, 174, 139, '#4e1023');
@@ -400,6 +401,9 @@ function flashbackScene(time) {
     }
   }
   g.restore();
+}
+function flashbackScene(time) {
+  if (!studio) classicCase(time);
   if (time >= 1.85) {
     panel(368, 220, 255, 46, '#211437fa', '#fdba81');
     label(memory[0][0], 380, 232, 8, gold, 'left');

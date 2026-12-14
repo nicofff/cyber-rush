@@ -93,6 +93,7 @@ function collision(time) {
 }
 
 function drawHorizon(time) {
+  if (studio) return studio.island(time);
   // The island and offshore effects must always appear in the same frame.
   const island = loadBackdrop('island');
   if (!island.naturalWidth) {

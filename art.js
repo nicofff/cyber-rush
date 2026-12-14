@@ -123,7 +123,8 @@ function panel(x, y, w, h, c = '#211c4a', edge = '#8274cc', b = 2) {
   rect(x + b, y + b, w - 2 * b, h - 2 * b, c);
 }
 function label(t, x, y, size = 10, c = white, align = 'center', font = 'Arcade') {
-  g.font = size + 'px ' + font + ',monospace';
+  g.font =
+    studio && font === 'Arcade' ? size * 1.16 + 'px Archivo,sans-serif' : size + 'px ' + font + ',monospace';
   g.textAlign = align;
   g.textBaseline = 'middle';
   g.fillStyle = c;

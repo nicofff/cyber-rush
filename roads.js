@@ -223,8 +223,7 @@ function carArt(x, y, color, hero = false, police = false) {
     }
   g.restore();
 }
-function drawRoad() {
-  const s = state;
+function classicRoad(s) {
   rect(0, 44, 640, 279, phase === 4 ? '#342150' : '#482662');
   for (let i = 0; i < 9; i++) {
     const y = ((s.d + i * 46) % 414) - 30;
@@ -258,6 +257,12 @@ function drawRoad() {
   }
   s.cars.forEach(drawTraffic);
   if (s.immune <= 0 || Math.floor(stageTime * 15) % 2) carArt(s.x, 254, gold, true);
+}
+
+function drawRoad() {
+  const s = state;
+  if (studio) studio.freeway(s);
+  else classicRoad(s);
   const light = s.lights.find((l) => !l.passed && l.d - s.d < 222);
   panel(10, 93, 125, 79, '#201739', '#846eb1');
   label(phase === 2 ? 'HOME' : 'AIRPORT', 72, 111, 10, white);

@@ -1,5 +1,5 @@
 'use strict';
-const testMode = new URLSearchParams(location.search).get('test');
+const testMode = params.get('test');
 const testStorage = new Map();
 let screen = 'home',
   buttons = [],
@@ -133,16 +133,23 @@ function backButton() {
   button($('options'), 'BACK', home, 'back');
   select(0, false);
 }
+function gameLink(options) {
+  const url = new URL(location.pathname, location.href);
+  url.search = new URLSearchParams(options);
+  if (params.has('classic')) url.searchParams.set('classic', '1');
+  return url.href;
+}
 function home() {
   if (!testMode && location.protocol !== 'file:' && new URLSearchParams(location.search).has('stage')) {
     history.replaceState(
       null,
       '',
-      location.pathname + (mode === 'seed' ? '?seed=' + chosenSeed : mode === 'daily' ? '?daily=1' : ''),
+      gameLink(mode === 'seed' ? { seed: chosenSeed } : mode === 'daily' ? { daily: 1 } : {}),
     );
   }
   practice = null;
   view('home');
+  invalidateTitle();
   $('menu').replaceChildren();
   button($('menu'), 'START RUN', scenarios, 'play');
   button($('menu'), 'HOW TO PLAY', help, 'book');
@@ -151,7 +158,7 @@ function home() {
     '<span class="key">↑</span><span class="key">↓</span><span>Navigate</span><span class="key">Enter</span><span>Select</span>';
   select(0, false);
 }
-const params = new URLSearchParams(location.search);
+
 const modes = ['random', 'daily', 'seed'];
 const utcDay = () => Number(new Date().toISOString().slice(0, 10).replaceAll('-', ''));
 let mode = params.has('daily') ? 'daily' : params.has('seed') ? 'seed' : 'random';
@@ -243,7 +250,7 @@ function help() {
   );
   backButton();
 }
-function scoreKey(i, category, seed, version = 'maps-v1') {
+function scoreKey(i, category, seed, version = studio ? '3d-v1' : 'maps-v1') {
   return version + '.' + i + '.' + category + (category === 'random' ? '' : '.' + seed);
 }
 function best(i, category = mode, seed = mode === 'daily' ? utcDay() : chosenSeed) {
@@ -338,6 +345,7 @@ function resultsScreen() {
       'PRACTICE COMPLETE',
       '<p>' + roles[difficulty].role + ' / ' + practice.title + '</p><p>No score saved</p>',
     );
+    if (studio) $('overlay').prepend(horizon);
     button($('options'), 'RETRY JUMP', () => start(difficulty, true, true), 'play');
     button($('options'), 'STAGE SELECT', openPicker);
     button($('options'), 'MAIN MENU', home);
@@ -382,7 +390,8 @@ function resultsScreen() {
       runSeed +
       '</a> &nbsp; ★ Best leg</p>',
   );
-  document.querySelector('.route a').href = new URL('?seed=' + runSeed, location.href).href;
+  if (studio) $('overlay').prepend(horizon);
+  document.querySelector('.route a').href = gameLink({ seed: runSeed });
   button($('options'), 'RUN AGAIN', () => start(difficulty, true), 'play');
   button($('options'), 'CHANGE CRISIS', scenarios);
   button($('options'), 'MAIN MENU', home);
@@ -536,6 +545,7 @@ function touchControls() {
     pad(actions, 'action', 'DASH');
   }
 }
+reduceMotion.addEventListener('change', invalidateTitle);
 $('jump').onclick = openPicker;
 if (!testMode && params.has('stage')) practiceLink();
 else home();

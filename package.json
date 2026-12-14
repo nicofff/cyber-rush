@@ -3,9 +3,15 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
+    "bundle:3d": "node scripts/build-engine.mjs",
     "encode-art": "node scripts/encode-art.mjs",
     "build": "node scripts/build-site.mjs",
     "start": "node server.cjs",
     "dev": "node server.cjs"
+  },
+  "devDependencies": {
+    "@fontsource/archivo-black": "5.3.1",
+    "esbuild": "0.25.12",
+    "three": "0.180.0"
   }
 }

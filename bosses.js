@@ -189,7 +189,9 @@ function drawFight() {
     guard = held.has('down'),
     kind = pattern(s),
     danger = s.wind <= (kind === 'dodge' ? 0.6 : 0.78) || s.remaining;
-  background();
+  const shield = (b.shield || b.armor) && s.counter <= 0 && kind !== 'fake';
+  if (studio) studio.arena(s, guard, shield);
+  else background();
   rect(0, 45, 640, 52, '#160f32da');
   for (const [x, ratio, color, name] of [
     [21, s.energy / 3, cyan, 'YOU'],
@@ -201,22 +203,23 @@ function drawFight() {
   }
   label(s.round + 1 + '/' + opponents[difficulty].length, 320, 68, 13, gold);
   copy(b.move, 320, 85, 13, white);
-  const me = 239 + (s.hit > 0 ? 32 : 0) - (s.stun > 0 ? 29 : 0) - (s.dodge > 0 ? 74 : 0);
-  const x = 396 - (s.attack > 0 ? 30 : 0) + (s.hit > 0 ? 16 : 0);
-  if (s.dodge > 0) for (let i = 0; i < 5; i++) rect(me + 40, 208 + i * 9, 32 - i * 4, 2, cyan);
-  person(me, 293 + Math.sin(stageTime * 6) * 2, 4.4, 0, 0, false, guard ? 'block' : s.hit > 0 ? 'hit' : '');
-  const shield = (b.shield || b.armor) && s.counter <= 0 && kind !== 'fake';
-  person(
-    x,
-    293 + Math.cos(stageTime * 6) * 2,
-    5,
-    -1,
-    0,
-    true,
-    s.attack > 0 ? 'hit' : shield ? 'block' : '',
-    b,
-  );
-  bubble(b.lines[s.step % b.lines.length], 437, 114);
+  if (!studio) {
+    const me = 239 + (s.hit > 0 ? 32 : 0) - (s.stun > 0 ? 29 : 0) - (s.dodge > 0 ? 74 : 0);
+    const x = 396 - (s.attack > 0 ? 30 : 0) + (s.hit > 0 ? 16 : 0);
+    if (s.dodge > 0) for (let i = 0; i < 5; i++) rect(me + 40, 208 + i * 9, 32 - i * 4, 2, cyan);
+    person(me, 293 + Math.sin(stageTime * 6) * 2, 4.4, 0, 0, false, guard ? 'block' : s.hit > 0 ? 'hit' : '');
+    person(
+      x,
+      293 + Math.cos(stageTime * 6) * 2,
+      5,
+      -1,
+      0,
+      true,
+      s.attack > 0 ? 'hit' : shield ? 'block' : '',
+      b,
+    );
+  }
+  bubble(b.lines[s.step % b.lines.length], studio ? 486 : 437, 114);
   if (s.resultLife > 0) {
     panel(262, 181, 116, 24, ink, cyan, 1);
     label(s.result, 320, 193, 11, white);

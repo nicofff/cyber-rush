@@ -1,7 +1,12 @@
 'use strict';
 // Browser-only smoke tests. Input goes through the same handlers as a live run.
 async function runChecks() {
-  const results = (window.testResults = { status: 'running', runs: [], checks: 0 });
+  const results = (window.testResults = {
+    status: 'running',
+    renderer: studio ? 'WebGL 2' : 'Canvas 2D',
+    runs: [],
+    checks: 0,
+  });
   function check(ok, message) {
     if (!ok) throw Error(message + ' (stage ' + phase + ', role ' + difficulty + ')');
     results.checks++;
@@ -30,7 +35,7 @@ async function runChecks() {
   };
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   async function playScene() {
-    await state.image.decode();
+    if (!studio) await state.image.decode();
     const scene = phase === -1 ? 3 : difficulty;
     const frames = [100, Math.ceil(slackReadyAt * 60) + 12, 150, 198][scene];
     const description = [
@@ -290,13 +295,14 @@ async function runChecks() {
       for (let step = 0; step < (i - difficulty + 4) % 4; step++) tap('ArrowDown');
       tap('Enter');
       check(phase === -2 && difficulty === i, 'Correct story');
-      if (run < 3) {
+      if (run < 3 && !studio) {
         check(
           backdrops.has(prologueArt[i]) && prologueArt.slice(i + 1, 3).every((name) => !backdrops.has(name)),
           'Only selected roles load their opening artwork',
         );
       }
-      if (!run) check(backdrops.size === 2 && backdrops.has('home'), 'Only the flashback loads ahead');
+      if (!studio && !run)
+        check(backdrops.size === 2 && backdrops.has('home'), 'Only the flashback loads ahead');
       check(runSeed === (category === 'daily' ? utcDay() : seed >>> 0), 'Expected route seed');
       await playScene();
       tap('Enter');
@@ -305,7 +311,7 @@ async function runChecks() {
       $('game').dispatchEvent(new PointerEvent('pointerdown'));
       tick();
       check(phase === 0 && clock() === 0, 'First move starts clock');
-      if (!run) await backdrops.get('office').decode();
+      if (!studio && !run) await backdrops.get('office').decode();
       const initial = JSON.stringify(state);
       tap('ArrowUp');
       tick();
@@ -393,7 +399,7 @@ async function runChecks() {
           seen.add(phase);
           tick();
           if (phase === 5) {
-            if (!run) await backdrops.get('island').decode();
+            if (!studio && !run) await backdrops.get('island').decode();
             terminal = state;
             halls.push(state);
             checkTerminalRules(terminal);
@@ -542,7 +548,8 @@ async function runChecks() {
       tick();
       check(screen === 'finish' && result.time === splits[7], 'Epilogue ends without changing the run time');
       check(
-        document.querySelector('.route a').href === new URL('?seed=' + runSeed, location.href).href,
+        document.querySelector('.route a').href ===
+          new URL('?seed=' + runSeed + (params.has('classic') ? '&classic=1' : ''), location.href).href,
         'Shared seed links open the game entry point',
       );
       check(
@@ -579,6 +586,15 @@ async function runChecks() {
       if (run < 3 && !watch) checkPractice(i, terminal, firstGate);
       if (run % 3 === 2) await wait(0);
     }
+    if (studio) {
+      const gl = $('diorama').getContext('webgl2');
+      check(!gl.isContextLost() && gl.getError() === gl.NO_ERROR, '3D scenes render without WebGL errors');
+      check(backdrops.size === 0, '3D runs use geometry for every scene');
+      check(
+        scoreKey(0, 'random', 0) !== scoreKey(0, 'random', 0, 'maps-v1'),
+        '3D records are separate from the classic game',
+      );
+    }
     results.status = 'passed';
   } catch (error) {
     results.status = 'failed';
@@ -590,6 +606,8 @@ async function runChecks() {
   log.style.cssText =
     'position:absolute;bottom:0;right:0;z-index:4;background:#100c2a;color:#fff;padding:16px;max-width:100vw;white-space:pre-wrap';
   log.textContent =
+    results.renderer +
+    ' / ' +
     results.status.toUpperCase() +
     ' / ' +
     results.checks +

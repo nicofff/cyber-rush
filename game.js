@@ -136,8 +136,8 @@ function enter(index, { round = 0, chase = false } = {}) {
     return;
   }
   if (phase >= 0) {
-    if (phase === 0) loadBackdrop('office');
-    if (phase === 5) loadBackdrop('island');
+    if (!studio && phase === 0) loadBackdrop('office');
+    if (!studio && phase === 5) loadBackdrop('island');
     $('status').textContent = stages[phase];
     if (isRoad()) setupRoad();
     else if (isGrid()) setupGrid();
@@ -182,7 +182,20 @@ function input(key) {
     startDash(state);
   }
 }
+let lastTitle = -Infinity;
+function invalidateTitle() {
+  lastTitle = -Infinity;
+}
+window.addEventListener('resize', invalidateTitle);
 function loop(now) {
+  if (
+    studio &&
+    screen === 'home' &&
+    (lastTitle === -Infinity || (!reduceMotion.matches && now - lastTitle > 1000 / 30))
+  ) {
+    studio.title(reduceMotion.matches ? 0 : now * 0.001);
+    lastTitle = now;
+  }
   frame(now);
   requestAnimationFrame(loop);
 }
@@ -190,9 +203,11 @@ function frame(now, render = true) {
   const dt = clamp((now - lastFrame) / 1000, 0, 0.08);
   lastFrame = now;
   if (screen === 'ending') {
-    const island = loadBackdrop('island');
-    if (!island.complete) return;
-    if (!island.naturalWidth) return resultsScreen();
+    if (!studio) {
+      const island = loadBackdrop('island');
+      if (!island.complete) return;
+      if (!island.naturalWidth) return resultsScreen();
+    }
     if (render && (!reduceMotion.matches || stageTime === 0))
       drawHorizon(reduceMotion.matches ? 2.15 : stageTime);
     stageTime += dt;
@@ -530,12 +545,8 @@ function desk(x, y, w) {
     }
   }
 }
-function drawHall() {
-  const s = state,
-    zoom = 0.8;
-  const cam = Math.round(clamp(s.x - 400, 0, s.width - 800));
+function classicHall(s, ready, cam, zoom) {
   const top = Math.round(clamp(s.y - 195, -128, s.height - 349));
-  const ready = s.cooldown <= 0 && s.dash <= 0 && s.stun <= 0;
   g.save();
   g.beginPath();
   g.rect(0, 44, 640, 279);
@@ -582,6 +593,14 @@ function drawHall() {
   });
   objects.sort((a, b) => a.y - b.y).forEach((o) => o.paint());
   g.restore();
+}
+function drawHall() {
+  const s = state,
+    zoom = 0.8;
+  const cam = Math.round(clamp(s.x - 400, 0, s.width - 800));
+  const ready = s.cooldown <= 0 && s.dash <= 0 && s.stun <= 0;
+  if (studio) studio.hall(s, ready);
+  else classicHall(s, ready, cam, zoom);
   const p = s.speaker;
   let message;
   if (
@@ -593,7 +612,7 @@ function drawHall() {
     distanceTo(p, s) > 90 &&
     Math.abs(p.y - s.y) < 164
   ) {
-    const x = (p.x - cam) * zoom;
+    const x = studio ? studio.project(p.x, 50, p.y)[0] : (p.x - cam) * zoom;
     if (x > 110 && x < 505) message = { text: s.speech, x: clamp(x, 255, 367) };
   }
   drawPlan(s, message);
@@ -797,24 +816,29 @@ function itemArt(item, x, y) {
 function drawGrid() {
   const s = state,
     pack = phase === 3;
-  background();
-  rect(0, 44, 640, 279, '#100927de');
+  if (studio) studio.tray(s);
+  else {
+    background();
+    rect(0, 44, 640, 279, '#100927de');
+  }
   const title = gridTitle();
   label(title, 20, 64, Math.min(11, Math.floor(590 / title.length)), s.messageLife > 0 ? cyan : gold, 'left');
   s.items.forEach((item, i) => {
     const [x, y] = cell(i),
       focus = s.cursor === i,
       done = s.done.includes(item);
-    panel(
-      x,
-      y,
-      87,
-      69,
-      done ? '#205268' : '#292452',
-      done ? mint : focus ? (s.bump > 0 ? pink : gold) : '#675799',
-      focus ? 3 : 1,
-    );
-    itemArt(item, x + 43, y + 26);
+    if (!studio) {
+      panel(
+        x,
+        y,
+        87,
+        69,
+        done ? '#205268' : '#292452',
+        done ? mint : focus ? (s.bump > 0 ? pink : gold) : '#675799',
+        focus ? 3 : 1,
+      );
+      itemArt(item, x + 43, y + 26);
+    }
     copy(item, x + 43, y + 54, 15, focus ? gold : white);
     if (done) {
       rect(x + 3, y + 3, 81, 63, '#1b17339c');

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Cyber Rush</title>
-    <link rel="preload" href="assets/escape-v2.webp" as="image" type="image/webp" fetchpriority="high" />
+    <link rel="preload" href="assets/archivo-black.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="styles.css" />
     <link rel="preload" href="assets/press.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="assets/vt323.woff2" as="font" type="font/woff2" crossorigin />
@@ -14,7 +14,10 @@
       <div id="sky"></div>
       <div id="stars" aria-hidden="true"></div>
       <section id="home">
-        <h1 aria-label="Cyber Rush"><canvas id="logo" width="200" height="110"></canvas></h1>
+        <h1 aria-label="Cyber Rush">
+          <canvas id="logo" width="200" height="110"></canvas>
+          <span id="wordmark"><b>CYBER</b><b>RUSH</b><small>3D</small></span>
+        </h1>
         <nav id="menu" aria-label="Main menu"></nav>
       </section>
       <div id="stage" hidden>
@@ -41,6 +44,14 @@
     <script src="prologue.js"></script>
     <script src="ending.js"></script>
     <script src="practice.js"></script>
+    <script src="engine.js"></script>
+    <script src="studio.js"></script>
+    <script src="cast.js"></script>
+    <script src="scenery.js"></script>
+    <script src="interiors.js"></script>
+    <script src="freeway.js"></script>
+    <script src="luggage.js"></script>
+    <script src="scenes.js"></script>
     <script src="ui.js"></script>
   </body>
 </html>
